@@ -40,7 +40,7 @@
 - **🆕 Multi-language support** — Python, JavaScript, TypeScript, Go, Rust, Java, C#
 - **🆕 Long-term project memory** — vector embeddings with semantic search across runs
 
-Agentic Codex is an advanced, fully autonomous AI software engineering pipeline. Instead of a single LLM trying to write an entire project at once, Agentic Codex breaks down the software development lifecycle into specialized, distinct agents. The system is entirely self-healing—capable of catching its own syntax errors, broken imports, and failed unit tests, and intelligently repairing its own code.
+AgentForge is an advanced, fully autonomous AI software engineering pipeline. Instead of a single LLM trying to write an entire project at once, Agentforge breaks down the software development lifecycle into specialized, distinct agents. The system is entirely self-healing—capable of catching its own syntax errors, broken imports, and failed unit tests, and intelligently repairing its own code.
 
 ---
 
