@@ -11,6 +11,15 @@
 
 ## Project at a glance
 
+## Project scope and validation boundaries
+
+- The standard workflow is a structured, multi-agent generation pipeline; autonomous goal execution is a separate opt-in mode enabled with `--autonomous`.
+- The core generation repair path performs Python-specific syntax, import, and pytest checks. Do not assume the same validation depth for JavaScript, TypeScript, Go, Rust, Java, or C# projects.
+- Dependency installation, generated-project startup checks, and FastAPI/Flask endpoint probes run only when `--integration` is enabled.
+- AgentForge orchestrates local model calls through Ollama. Output quality depends on the selected model and still requires human review.
+- The optional team memory server is configured with authentication disabled by default. Do not expose it to an untrusted network without configuring and verifying authentication and deployment security.
+
+
 | Area | Implementation |
 |---|---|
 | Orchestration | Specialized planning, analysis, architecture, coding, critique, and validation agents |
@@ -40,7 +49,7 @@
 - **🆕 Multi-language support** — Python, JavaScript, TypeScript, Go, Rust, Java, C#
 - **🆕 Long-term project memory** — vector embeddings with semantic search across runs
 
-AgentForge is an advanced, fully autonomous AI software engineering pipeline. Instead of a single LLM trying to write an entire project at once, Agentforge breaks down the software development lifecycle into specialized, distinct agents. The system is entirely self-healing—capable of catching its own syntax errors, broken imports, and failed unit tests, and intelligently repairing its own code.
+AgentForge provides two distinct workflows: a structured project-generation pipeline and an opt-in autonomous goal loop. The structured pipeline uses specialized agents to analyze requirements, design an architecture, plan files, and generate code. For Python files, it can run syntax, import, and pytest checks and send failures through a bounded repair loop. Runtime startup and API endpoint checks are a separate opt-in integration phase (`--integration`). These checks do not guarantee that generated projects are secure, correct, or production-ready; review and test generated code before use.
 
 ---
 
@@ -287,6 +296,11 @@ callbacks = GitAgentCallbacks(git, commit_on_goal=True, commit_on_iteration=5)
 - Diff viewing and conflict detection
 
 ### 🧠 Team Memory Server
+
+### Security note
+
+The memory server's current settings default to `enable_auth=False` and a placeholder secret key. Treat the service as a local/development component unless you have explicitly configured authentication, replaced secrets, restricted network access, and reviewed the deployment. The example Compose configuration publishes service ports; do not expose the memory server publicly in its default configuration.
+
 
 Centralized memory sharing across team members and CI/CD pipelines:
 
@@ -623,7 +637,7 @@ Goal Queue → Decompose → Task Queue → Execute → Validate → Learn → R
 
 ## 🆕 v1.0: Multi-Language Support
 
-First-class support for 7 programming languages with auto-detection:
+Language-aware planning utilities are configured for seven languages. The `--language` and `--polyglot` options help select language-specific project layouts and generation prompts. Validation coverage is not equivalent across languages: the main file-generation repair pipeline's syntax/import/pytest checks are Python-specific, and the repository does not establish equivalent end-to-end test automation for every listed language.
 
 | Language | Extensions | Test Framework | Package Manager | Config Files |
 |---|---|---|---|---|
@@ -635,7 +649,7 @@ First-class support for 7 programming languages with auto-detection:
 | **Java** | `.java` | junit | maven/gradle | `pom.xml`, `build.gradle` |
 | **C#** | `.cs` | dotnet test | nuget | `*.csproj`, `*.sln` |
 
-**Auto-detection** checks for config files first, then file extensions in the project.
+**Auto-detection** checks for project configuration files and file extensions. Detection and language-specific planning should not be interpreted as proof of full build, test, or runtime validation for every language.
 
 **Polyglot File Planner** generates correct project structure per language:
 - Proper directory layouts (e.g., `cmd/` for Go, `src/main/java/` for Java)
@@ -731,31 +745,17 @@ agentforge/
 
 ---
 
-## ⚡ Performance
+## ⚡ Performance and reproducibility
 
-**Measured on AWS EC2 `m7i-flex.large` (2 vCPU, 8 GB RAM, CPU-only inference):**
+No reproducible benchmark suite or benchmark report is currently linked from this repository. Generation time depends on the Ollama model, model quantization, available CPU/GPU resources, prompt/cache state, project size, and number of generated files. The historical timing figures previously listed here are therefore omitted rather than presented as independently verified performance results.
 
-| Phase | Time |
-|---|---|
-| Phase 1 (cached) | ~1 sec (instant cache hits) |
-| Phase 1 (fresh) | ~6–9 min |
-| File generation (per file) | 30 sec – 5 min |
-| Self-healing retries | up to 3 × ~30 sec |
-
-**Local (AMD Ryzen 5 5500U, 16 GB RAM, WSL2):**
-
-| Phase | Time |
-|---|---|
-| Requirement Analysis | ~45 sec |
-| Architecture Design | ~50 sec |
-| Project Planning | ~170 sec |
-| File Generation | 1–5 min/file |
+To publish meaningful performance numbers, record the hardware and runtime configuration, exact model tags, cache state, task prompt, generated file count, validation outcome, and repeated-run statistics.
 
 ---
 
 ## ⚙️ Design Philosophy
 
-Agentic Codex intentionally avoids heavyweight orchestration frameworks like LangChain or AutoGen. It uses a **custom, transparent Python orchestration loop**.
+AgentForge uses a **custom Python orchestration layer** rather than relying on a heavyweight agent framework. This keeps agent roles, execution stages, persistence, and validation logic visible in the repository.
 
 - Full visibility into agent interactions
 - Easier debugging
@@ -784,6 +784,8 @@ See the unedited raw log from the v0.4.5 pipeline run:
 
 ## 🔮 Roadmap
 
+The checked-off sections below document implemented project milestones; they are not a statement that a versioned release has been published or that every feature has production-grade validation. The latest milestone documented in this README is v1.1. Future work remains listed separately.
+
 ### v0.6 ✅
 - [x] CLI with argparse — task as argument, model selection, cache flags
 - [x] Configurable models per agent via `config.py`
@@ -797,7 +799,7 @@ See the unedited raw log from the v0.4.5 pipeline run:
 - [x] Docker + Docker Compose deployment
 - [x] AWS EC2 deployment scripts
 
-### v0.7 ✅ (current)
+### v0.7 ✅ (implemented milestone)
 - [x] Dependency resolution agent — installs `requirements.txt` into a venv before tests run (`agents/dependency_agent.py`)
 - [x] Runtime integration testing — runs the generated project entry point as a subprocess and verifies it starts cleanly (`pipeline/integration.py`)
 - [x] API endpoint validation — detects FastAPI/Flask, starts the server, discovers routes from decorators, hits each endpoint and asserts HTTP 2xx (`pipeline/integration.py`)
@@ -807,14 +809,14 @@ Enable the integration phase with:
 python main.py "Build a FastAPI Todo API" --integration
 ```
 
-### v1.0 ✅
+### v1.0 ✅ (implemented milestone)
 - [x] Autonomous software engineering agent — continuous goal-driven operation (`agents/autonomous_agent.py`)
 - [x] Multi-language support — Python, JS, TS, Go, Rust, Java, C# (`utils/language.py`, `agents/polyglot_file_planner.py`)
 - [x] Long-term project memory — vector embeddings with semantic recall (`utils/memory.py`)
 - [x] CLI integration — `--autonomous`, `--language`, `--polyglot`, `--memory-*` flags
 - [x] Docker support — all language runtimes, v1.0 env vars, embedding model pull
 
-### v1.1 ✅
+### v1.1 ✅ (implemented milestone)
 - [x] Web UI for monitoring autonomous agent progress — real-time dashboard with WebSocket (`webui/`)
 - [x] Git integration — auto-commit/push generated code (`utils/git_integration.py`)
 - [x] Team memory sharing — central memory server with WebSocket sync (`memory_server/`)
