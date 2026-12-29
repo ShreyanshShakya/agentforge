@@ -339,18 +339,46 @@ def run_pipeline(args):
         config.FILE_PLAN_FILE.write_text(file_plan_raw, encoding="utf-8")
         files = file_plan_dict.get("files", [])
     else:
-        file_plan_raw = file_planner.run(consensus_output, use_cache=use_cache)
+        file_plan_raw = ""
+        parsed = None
+        last_error = None
+        for plan_attempt in range(2):
+            prompt = consensus_output if plan_attempt == 0 else (
+                consensus_output + "\n\nRETRY: Return compact valid JSON only, with a files array. "
+                "For this function-level task, use exactly one file: solution.py. "
+                "Do not include infrastructure or extra files."
+            )
+            file_plan_raw = file_planner.run(prompt, use_cache=(use_cache and plan_attempt == 0))
+            try:
+                try:
+                    parsed = parse_json(file_plan_raw)
+                except ValueError:
+                    # Small local models occasionally emit one extra closing brace
+                    # before the files array terminator. Normalize only this exact
+                    # malformed pattern, then run the same strict JSON validation.
+                    normalized = file_plan_raw.replace("}}]", "}]}", 1)
+                    if normalized == file_plan_raw:
+                        raise
+                    parsed = parse_json(normalized)
+                    file_plan_raw = normalized
+                files = parsed.get("files") if isinstance(parsed, dict) else None
+                if not isinstance(files, list) or not files or len(files) > 12:
+                    raise ValueError("files must be a non-empty list with at most 12 entries")
+                seen = set()
+                for item in files:
+                    path = item.get("path") if isinstance(item, dict) else None
+                    if not isinstance(path, str) or not path or path.startswith("/") or ".." in Path(path).parts or path in seen:
+                        raise ValueError(f"invalid or duplicate file path: {path!r}")
+                    if not isinstance(item.get("description"), str):
+                        raise ValueError(f"missing description for {path}")
+                    seen.add(path)
+                last_error = None
+                break
+            except ValueError as exc:
+                last_error = exc
         config.FILE_PLAN_FILE.write_text(file_plan_raw, encoding="utf-8")
-
-        try:
-            parsed = parse_json(file_plan_raw)
-        except ValueError as exc:
-            logger.error("Failed to parse file plan JSON: %s", exc)
-            sys.exit(1)
-
-        files = parsed.get("files")
-        if not files or not isinstance(files, list):
-            logger.error("file_plan.json is missing a 'files' array.")
+        if last_error is not None:
+            logger.error("Failed to produce a valid file plan after retry: %s", last_error)
             sys.exit(1)
 
     logger.info("File plan: %d files to generate", len(files))
