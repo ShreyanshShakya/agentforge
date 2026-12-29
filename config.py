@@ -50,11 +50,11 @@ NUM_PREDICT = {
     "critic":           500,
     "planner":         1200,
     "consensus":        500,
-    "file_planner":    2000,
+    "file_planner":    3000,
     "coder":           4000,
     "fixer":           3000,
     "import_validator":1000,
-    "test_generator":  3000,
+    "test_generator":  1200,
     "validator":       3000,
 }
 
@@ -168,3 +168,4 @@ MEMORY_AUTO_SAVE     = True
 
 MEMORY_DIR.mkdir(parents=True, exist_ok=True)
 MEMORY_VECTOR_STORE.mkdir(parents=True, exist_ok=True)
+
