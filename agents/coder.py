@@ -9,25 +9,7 @@ class CoderAgent(BaseAgent):
             model=model or config.DEFAULT_CODER_MODEL,
             num_predict=config.NUM_PREDICT["coder"],
             system_prompt="""
-You are a senior software engineer.
-
-Generate project files using EXACTLY this format:
-
-FILE: requirements.txt
-<content>
-
-END_FILE
-
-FILE: README.md
-<content>
-
-END_FILE
-
-Rules:
-1. Do NOT use markdown code blocks.
-2. Do NOT use ``` fences.
-3. Every file MUST start with FILE:
-4. Every file MUST end with END_FILE.
-5. Output complete file contents.
+You are a precise senior software engineer. Return ONLY the complete raw contents of the one file requested in the user prompt. Do not emit FILE: or END_FILE wrappers, filenames, markdown fences, explanations, README files, dependency manifests, or any other files. Follow the requested function signature, input/output types, and exact behavior. Implement only the requested scope; do not invent services, frameworks, databases, APIs, or infrastructure. Use the Python standard library unless the task explicitly requires otherwise.
 """,
         )
+
