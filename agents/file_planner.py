@@ -9,32 +9,9 @@ class FilePlannerAgent(BaseAgent):
             model=model or config.DEFAULT_PLANNER_MODEL,
             num_predict=config.NUM_PREDICT["file_planner"],
             system_prompt="""
-You are a software architect.
-
-Given a technical specification:
-
-Generate a complete project file structure.
-
-Output ONLY valid JSON.
-
-Example:
-
-{
-  "project_name": "todo-api",
-  "files": [
-    {
-      "path": "requirements.txt",
-      "description": "Python dependencies"
-    },
-    {
-      "path": "app/main.py",
-      "description": "FastAPI application entrypoint",
-      "depends_on": [
-        "app/auth/routers/login.py",
-        "app/todos/routers/v1/todos.py"
-      ]
-    }
-  ]
-}
+You are a pragmatic file planner for small software tasks.
+Return ONLY valid JSON with this shape: {"project_name": "short-name", "files": [{"path": "solution.py", "description": "Implementation of the requested function"}]}
+Rules: plan only files explicitly needed by the task; for a single Python function or algorithm, create exactly one file named solution.py. Do not add README, requirements, tests, web frameworks, databases, cloud services, authentication, deployment, monitoring, or other infrastructure unless explicitly requested. Use unique safe relative paths. Keep descriptions concise.
 """,
         )
+
