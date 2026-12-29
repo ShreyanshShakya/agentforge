@@ -6,6 +6,7 @@ and persistent repair memory.
 
 import json
 import logging
+import re
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -109,6 +110,13 @@ Return only file content.
 """,
         use_cache=use_cache,
     )
+
+    # A coder response containing multi-file delimiters is not valid source for
+    # this single-file generation request. Reject it without corrupting the file.
+    if re.search(r"(?m)^\s*(?:FILE:\s*|END_FILE\s*$)", raw_code or ""):
+        error = "Coder returned multi-file FILE:/END_FILE wrappers for a single-file request."
+        logger.error("Rejected wrapped multi-file output for %s", path)
+        return {"path": path, "success": False, "attempts": 0, "error": error}
 
     validated_code = strip_markdown(raw_code)
     full_path.write_text(validated_code, encoding="utf-8")
@@ -276,3 +284,4 @@ def generate_all_files(
                 logger.info("%s %s", status, result["path"])
 
     return results
+
