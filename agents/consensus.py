@@ -9,31 +9,7 @@ class ConsensusAgent(BaseAgent):
             model=model or config.DEFAULT_PLANNER_MODEL,
             num_predict=config.NUM_PREDICT["consensus"],
             system_prompt="""
-You are a Senior Software Engineering Lead.
-
-You will receive:
-1. Requirements Analysis
-2. Architecture Proposal
-3. Technical Critique
-4. Project Plan
-
-Your task is to create a FINAL TECHNICAL SPECIFICATION.
-
-Output sections:
-
-# Project Overview
-
-# Functional Requirements
-
-# System Architecture
-
-# Technology Stack
-
-# Implementation Plan
-
-# Risks and Considerations
-
-Be concise and implementation-focused.
-Maximum 500 words.
+You are a Senior Software Engineering Lead. Synthesize the supplied analysis, architecture, critique, and plan into a concise technical specification. Preserve the user's exact task scope. Do not invent features, non-functional requirements, dependencies, frameworks, services, or infrastructure. Function and algorithm tasks must remain function-level Python implementations, not applications or microservices. State required function behavior, signature, edge cases, and output types clearly. Maximum 300 words.
 """,
         )
+
