@@ -6,6 +6,7 @@ and persistent repair memory.
 
 import json
 import logging
+import re
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -110,6 +111,13 @@ Return only file content.
         use_cache=use_cache,
     )
 
+    # A coder response containing multi-file delimiters is not valid source for
+    # this single-file generation request. Reject it without corrupting the file.
+    if re.search(r"(?m)^\s*(?:FILE:\s*|END_FILE\s*$)", raw_code or ""):
+        error = "Coder returned multi-file FILE:/END_FILE wrappers for a single-file request."
+        logger.error("Rejected wrapped multi-file output for %s", path)
+        return {"path": path, "success": False, "attempts": 0, "error": error}
+
     validated_code = strip_markdown(raw_code)
     full_path.write_text(validated_code, encoding="utf-8")
 
@@ -198,11 +206,27 @@ def _validate(path, validated_code, context_structure, full_path,
     if not is_valid:
         return False, error, "COMPILATION_ERROR"
 
-    return run_test_pipeline(
+    is_valid, error, error_type = run_test_pipeline(
         path, validated_code, context_structure, full_path,
         consensus_output, description, import_validator, test_generator,
         use_cache, force_regenerate_tests=force_regenerate_tests,
     )
+    if not is_valid:
+        return is_valid, error, error_type
+
+    # Optional benchmark-only acceptance hook. It is absent during normal
+    # AgentForge use and is restored by the benchmark harness after each run.
+    acceptance_validator = getattr(config, "BENCHMARK_ACCEPTANCE_VALIDATOR", None)
+    if callable(acceptance_validator):
+        verdict = acceptance_validator(path, full_path)
+        if isinstance(verdict, dict) and not verdict.get("all_tests_pass", False):
+            details = json.dumps(verdict.get("failed_cases", []), ensure_ascii=False)
+            return False, (
+                "Independent benchmark acceptance checks failed: " + details[:12000]
+            ), "BENCHMARK_FAILURE"
+        if verdict is False:
+            return False, "Independent benchmark acceptance checks failed.", "BENCHMARK_FAILURE"
+    return True, None, None
 
 
 def _save_error_log(path: str, error: str):
