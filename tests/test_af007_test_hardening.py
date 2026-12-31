@@ -17,7 +17,7 @@ def test_boundary_guidance_explains_inclusive_missing_range_edges():
     )
     assert "[p + 1, q - 1]" in guidance
     assert "[lower, upper]" in guidance
-    assert "upper bound as exclusive" in guidance
+    assert "inclusive bounds are not shifted by one" in guidance
 
 
 def test_relative_and_wildcard_source_imports_are_rejected():
