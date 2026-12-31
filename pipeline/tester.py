@@ -262,7 +262,7 @@ def _generate_test_code(
         f"CODE\n\n{validated_code}\n\n"
         "PUBLIC API (the only source-module symbols you may import):\n"
         + ", ".join(sorted(_public_source_symbols(validated_code)))
-        + _boundary_case_guidance(f"{consensus_output}\\n{description}")
+        + _boundary_case_guidance(f"{consensus_output}\n{description}")
     )
     feedback = ""
     max_contract_attempts = 3
@@ -297,7 +297,7 @@ def _generate_test_code(
         feedback = (
             "\n\nCONTRACT VIOLATION IN YOUR PREVIOUS TEST OUTPUT: "
             + ", ".join(invalid)
-            + " violate the source API or pytest contract. Regenerate the entire test file. "
+            + " are NOT defined in CODE or violate the source API/pytest contract. Regenerate the entire test file. "
             "Import and call ONLY the public API listed above. Do not call or "
             "assert against guessed helper functions. Return only valid pytest code.\n"
         )

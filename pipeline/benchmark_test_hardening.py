@@ -94,7 +94,16 @@ def invalid_parametrize_contract(code: str, benchmark_mode: bool = False) -> lis
             except (ValueError, TypeError):
                 errors.append(f"{fn.name}: non-literal parametrize names")
                 continue
-            names = [x.strip() for x in raw.split(",")] if isinstance(raw, str) else list(raw)
+            if isinstance(raw, str):
+                names = [x.strip() for x in raw.split(",")]
+            elif isinstance(raw, (list, tuple)):
+                names = list(raw)
+            else:
+                errors.append(f"{fn.name}: invalid parametrize names")
+                continue
+            if not names or any(not isinstance(x, str) or not x.isidentifier() for x in names):
+                errors.append(f"{fn.name}: invalid parametrize names")
+                continue
             missing = sorted(set(names) - args)
             if missing:
                 errors.append(f"{fn.name}: parametrize names missing from signature: {', '.join(missing)}")

@@ -1,0 +1,78 @@
+import pytest
+
+from pipeline.benchmark_test_hardening import (
+    boundary_case_guidance,
+    invalid_api_redefinitions,
+    invalid_parametrize_contract,
+    invalid_source_imports,
+    oracle_correct_literal_expectations,
+)
+
+
+def test_boundary_guidance_explains_inclusive_missing_range_edges():
+    guidance = boundary_case_guidance(
+        "Return missing ranges with inclusive lower and upper bounds."
+    )
+    assert "[p + 1, q - 1]" in guidance
+    assert "[lower, upper]" in guidance
+    assert "upper bound as exclusive" in guidance
+
+
+def test_relative_and_wildcard_source_imports_are_rejected():
+    source = "def solve(value): return value\n"
+    assert invalid_source_imports("from .solution import solve\n", "solution.py", source)
+    assert invalid_source_imports("from solution import *\n", "solution.py", source)
+
+
+def test_undefined_source_imports_are_rejected():
+    source = "def solve(value): return value\n"
+    errors = invalid_source_imports(
+        "from solution import solve, guessed_helper\n", "solution.py", source
+    )
+    assert errors == ["solution.guessed_helper"]
+
+
+def test_test_module_cannot_redefine_public_source_api():
+    source = "def solve(value): return value\n"
+    generated = "def solve(value): return 0\ndef test_solve(): assert solve(1) == 1\n"
+    assert invalid_api_redefinitions(generated, source) == ["solve"]
+
+
+def test_parametrize_names_must_match_test_signature():
+    generated = (
+        "import pytest\n"
+        "@pytest.mark.parametrize('value, expected', [(1, 1)])\n"
+        "def test_value(value): assert value == 1\n"
+    )
+    assert invalid_parametrize_contract(generated) == [
+        "test_value: parametrize names missing from signature: expected"
+    ]
+
+
+def test_benchmark_test_functions_cannot_request_unknown_fixtures():
+    assert invalid_parametrize_contract(
+        "def test_value(database): assert database is not None\n",
+        benchmark_mode=True,
+    ) == ["test_value: unavailable benchmark fixtures: database"]
+
+
+def test_oracle_corrects_only_literal_expected_value():
+    oracle = "def solve(value): return value + 1\n"
+    generated = (
+        "from solution import solve\n"
+        "def test_solve():\n"
+        "    assert solve(2) == 99\n"
+    )
+    corrected = oracle_correct_literal_expectations(generated, oracle)
+    assert "solve(2) == 3" in corrected
+    assert "solve(2)" in corrected
+
+
+def test_oracle_correction_leaves_nonliteral_expected_values_untouched():
+    oracle = "def solve(value): return value + 1\n"
+    generated = (
+        "from solution import solve\n"
+        "def test_solve(expected):\n"
+        "    assert solve(2) == expected\n"
+    )
+    assert oracle_correct_literal_expectations(generated, oracle) == generated
