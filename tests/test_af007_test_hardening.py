@@ -82,9 +82,9 @@ def test_oracle_correction_leaves_nonliteral_expected_values_untouched():
 
 def test_fixer_output_extraction_accepts_one_python_fence():
     code, mode = extract_python_code(
-        "Explanation\\n```python\\ndef solve():\\n    return 1\\n```\\n"
+        "Explanation\n```python\ndef solve():\n    return 1\n```\n"
     )
-    assert code == "def solve():\\n    return 1"
+    assert code == "def solve():\n    return 1"
     assert mode == "python_fence"
 
 
@@ -93,19 +93,19 @@ def test_fixer_output_extraction_rejects_invalid_or_multiple_blocks():
     assert code is None
     assert reason.startswith("syntax_error:")
     code, reason = extract_python_code(
-        "```python\\nx = 1\\n```\\n```python\\ny = 2\\n```"
+        "```python\nx = 1\n```\n```python\ny = 2\n```"
     )
     assert code is None
     assert reason == "multiple_python_blocks"
 
 def test_oracle_corrects_simple_parametrized_expected_values():
-    oracle = "def solve(value): return value + 10\\n"
+    oracle = "def solve(value): return value + 10\n"
     generated = (
-        "import pytest\\n"
-        "from solution import solve\\n"
-        "@pytest.mark.parametrize('value, expected', [(1, 0), (2, 0)])\\n"
-        "def test_solve(value, expected):\\n"
-        "    assert solve(value) == expected\\n"
+        "import pytest\n"
+        "from solution import solve\n"
+        "@pytest.mark.parametrize('value, expected', [(1, 0), (2, 0)])\n"
+        "def test_solve(value, expected):\n"
+        "    assert solve(value) == expected\n"
     )
     corrected = oracle_correct_literal_expectations(generated, oracle)
     assert "(1, 11)" in corrected
@@ -113,9 +113,9 @@ def test_oracle_corrects_simple_parametrized_expected_values():
 
 def test_benchmark_mode_allows_local_and_builtin_pytest_fixtures():
     code = (
-        "import pytest\\n"
-        "@pytest.fixture\\n"
-        "def local_value(): return 1\\n"
-        "def test_value(local_value, tmp_path): assert local_value == 1\\n"
+        "import pytest\n"
+        "@pytest.fixture\n"
+        "def local_value(): return 1\n"
+        "def test_value(local_value, tmp_path): assert local_value == 1\n"
     )
     assert invalid_parametrize_contract(code, benchmark_mode=True) == []
