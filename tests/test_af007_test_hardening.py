@@ -82,7 +82,7 @@ def test_oracle_correction_leaves_nonliteral_expected_values_untouched():
 
 def test_fixer_output_extraction_accepts_one_python_fence():
     code, mode = extract_python_code(
-        "Explanation\\n\`\`\`python\\ndef solve():\\n    return 1\\n\`\`\`\\n"
+        "Explanation\\n```python\\ndef solve():\\n    return 1\\n```\\n"
     )
     assert code == "def solve():\\n    return 1"
     assert mode == "python_fence"
@@ -93,7 +93,7 @@ def test_fixer_output_extraction_rejects_invalid_or_multiple_blocks():
     assert code is None
     assert reason.startswith("syntax_error:")
     code, reason = extract_python_code(
-        "\`\`\`python\\nx = 1\\n\`\`\`\\n\`\`\`python\\ny = 2\\n\`\`\`"
+        "```python\\nx = 1\\n```\\n```python\\ny = 2\\n```"
     )
     assert code is None
     assert reason == "multiple_python_blocks"
