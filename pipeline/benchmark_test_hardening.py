@@ -116,49 +116,128 @@ def invalid_parametrize_contract(code: str, benchmark_mode: bool = False) -> lis
 
 
 def oracle_correct_literal_expectations(code: str, oracle_code: str) -> str:
-    """Correct direct literal expected values using trusted source; preserve assertion inputs."""
+    """Correct literal and simple parametrized expected values using the trusted oracle."""
     try:
         tree, oracle_tree = ast.parse(code), ast.parse(oracle_code)
     except SyntaxError:
         return code
-    funcs = {n.name for n in oracle_tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
-             and n.name in public_source_symbols(oracle_code)}
-    lines, offset = [], 0
+    functions = {
+        n.name for n in oracle_tree.body
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and n.name in public_source_symbols(oracle_code)
+    }
+    line_offsets, offset = [], 0
     for line in code.splitlines(keepends=True):
-        lines.append(offset)
+        line_offsets.append(offset)
         offset += len(line.encode("utf-8"))
     source = code.encode("utf-8")
-    runner = ("import json,sys\np=json.load(sys.stdin)\nns={}\n"
-              "exec(compile(p['source'],'<oracle>','exec'),ns)\n"
-              "print(json.dumps(ns[p['name']](*p['args'],**p['kwargs'])))\n")
+    runner = (
+        "import json,sys\np=json.load(sys.stdin)\nns={}\n"
+        "exec(compile(p['source'],'<oracle>','exec'),ns)\n"
+        "v=ns[p['name']](*p['args'],**p['kwargs'])\n"
+        "def safe(x):\n"
+        " if x is None or type(x) in (bool,int,float,str): return x\n"
+        " if type(x) is list: return [safe(i) for i in x]\n"
+        " if type(x) is dict and all(type(k) is str for k in x): return {k:safe(v) for k,v in x.items()}\n"
+        " raise TypeError('non-JSON-native oracle result')\n"
+        "print(json.dumps(safe(v),ensure_ascii=False))\n"
+    )
     edits = []
-    for item in ast.walk(tree):
-        if not isinstance(item, ast.Assert) or not isinstance(item.test, ast.Compare):
+
+    def call_oracle(call, environment):
+        if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name) or call.func.id not in functions:
+            return None, False
+        try:
+            def resolve(node):
+                if isinstance(node, ast.Name) and node.id in environment:
+                    return environment[node.id]
+                return ast.literal_eval(node)
+            args = [resolve(arg) for arg in call.args]
+            kwargs = {kw.arg: resolve(kw.value) for kw in call.keywords if kw.arg}
+            if len(kwargs) != len(call.keywords):
+                return None, False
+            payload = json.dumps({"source": oracle_code, "name": call.func.id, "args": args, "kwargs": kwargs})
+            result = subprocess.run(
+                ["python", "-c", runner], input=payload, capture_output=True,
+                text=True, timeout=min(config.SUBPROCESS_TIMEOUT, 10)
+            )
+            if result.returncode:
+                return None, False
+            return json.loads(result.stdout), True
+        except (ValueError, TypeError, OSError, subprocess.TimeoutExpired, json.JSONDecodeError):
+            return None, False
+
+    def add_edit(node, value):
+        start = line_offsets[node.lineno - 1] + node.col_offset
+        end = line_offsets[node.end_lineno - 1] + node.end_col_offset
+        edits.append((start, end, repr(value).encode("utf-8")))
+
+    # Direct assertions with literal expected values.
+    for assertion in ast.walk(tree):
+        if not isinstance(assertion, ast.Assert) or not isinstance(assertion.test, ast.Compare):
             continue
-        cmp = item.test
+        cmp = assertion.test
         if len(cmp.ops) != 1 or not isinstance(cmp.ops[0], ast.Eq):
             continue
-        call, expected = cmp.left, cmp.comparators[0]
-        if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name) or call.func.id not in funcs:
-            continue
+        expected = cmp.comparators[0]
         try:
-            args = [ast.literal_eval(a) for a in call.args]
-            kwargs = {k.arg: ast.literal_eval(k.value) for k in call.keywords if k.arg}
-            if len(kwargs) != len(call.keywords):
-                continue
-            old = ast.literal_eval(expected)
-            payload = json.dumps({"source": oracle_code, "name": call.func.id, "args": args, "kwargs": kwargs})
-            result = subprocess.run(["python", "-c", runner], input=payload, capture_output=True,
-                                    text=True, timeout=min(config.SUBPROCESS_TIMEOUT, 10))
-            if result.returncode:
-                continue
-            new = json.loads(result.stdout)
-        except (ValueError, TypeError, OSError, subprocess.TimeoutExpired, json.JSONDecodeError):
+            old_value = ast.literal_eval(expected)
+        except (ValueError, TypeError):
             continue
-        if old != new:
-            start = lines[expected.lineno - 1] + expected.col_offset
-            end = lines[expected.end_lineno - 1] + expected.end_col_offset
-            edits.append((start, end, repr(new).encode("utf-8")))
-    for start, end, value in sorted(edits, reverse=True):
-        source = source[:start] + value + source[end:]
+        actual, ok = call_oracle(cmp.left, {})
+        if ok and actual != old_value:
+            add_edit(expected, actual)
+
+    # Simple pytest.mark.parametrize tables where an assertion compares the API
+    # call to one parametrized expected-value name.
+    for test_fn in tree.body:
+        if not isinstance(test_fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for decorator in test_fn.decorator_list:
+            if not (
+                isinstance(decorator, ast.Call)
+                and isinstance(decorator.func, ast.Attribute)
+                and isinstance(decorator.func.value, ast.Attribute)
+                and isinstance(decorator.func.value.value, ast.Name)
+                and decorator.func.value.value.id == "pytest"
+                and decorator.func.value.attr == "mark"
+                and decorator.func.attr == "parametrize"
+                and len(decorator.args) >= 2
+            ):
+                continue
+            try:
+                raw_names = ast.literal_eval(decorator.args[0])
+                rows_node = decorator.args[1]
+                rows = rows_node.elts if isinstance(rows_node, (ast.List, ast.Tuple)) else []
+                names = [x.strip() for x in raw_names.split(",")] if isinstance(raw_names, str) else list(raw_names)
+                if not names or any(not isinstance(x, str) for x in names):
+                    continue
+            except (ValueError, TypeError):
+                continue
+            expected_assertions = []
+            for statement in ast.walk(test_fn):
+                if not isinstance(statement, ast.Assert) or not isinstance(statement.test, ast.Compare):
+                    continue
+                cmp = statement.test
+                if len(cmp.ops) == 1 and isinstance(cmp.ops[0], ast.Eq) and isinstance(cmp.comparators[0], ast.Name):
+                    expected_assertions.append((cmp.left, cmp.comparators[0]))
+            for call, expected_name in expected_assertions:
+                if expected_name.id not in names:
+                    continue
+                expected_index = names.index(expected_name.id)
+                for row in rows:
+                    values = row.elts if isinstance(row, (ast.Tuple, ast.List)) else [row]
+                    if len(values) != len(names):
+                        continue
+                    try:
+                        environment = {name: ast.literal_eval(value) for name, value in zip(names, values)}
+                        old_value = environment[expected_name.id]
+                    except (ValueError, TypeError, KeyError):
+                        continue
+                    actual, ok = call_oracle(call, environment)
+                    if ok and actual != old_value:
+                        add_edit(values[expected_index], actual)
+
+    for start, end, replacement in sorted(edits, reverse=True):
+        source = source[:start] + replacement + source[end:]
     return source.decode("utf-8")

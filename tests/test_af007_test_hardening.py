@@ -97,3 +97,16 @@ def test_fixer_output_extraction_rejects_invalid_or_multiple_blocks():
     )
     assert code is None
     assert reason == "multiple_python_blocks"
+
+def test_oracle_corrects_simple_parametrized_expected_values():
+    oracle = "def solve(value): return value + 10\\n"
+    generated = (
+        "import pytest\\n"
+        "from solution import solve\\n"
+        "@pytest.mark.parametrize('value, expected', [(1, 0), (2, 0)])\\n"
+        "def test_solve(value, expected):\\n"
+        "    assert solve(value) == expected\\n"
+    )
+    corrected = oracle_correct_literal_expectations(generated, oracle)
+    assert "(1, 11)" in corrected
+    assert "(2, 12)" in corrected
