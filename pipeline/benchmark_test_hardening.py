@@ -72,10 +72,20 @@ def invalid_parametrize_contract(code: str, benchmark_mode: bool = False) -> lis
         return []
     standard = {"capsys", "capfd", "caplog", "monkeypatch", "tmp_path", "tmp_path_factory",
                 "tmpdir", "tmpdir_factory", "request", "pytestconfig", "recwarn"}
-    fixtures = {n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
-                and any(isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute)
-                        and isinstance(d.func.value, ast.Name) and d.func.value.id == "pytest"
-                        and d.func.attr == "fixture" for d in n.decorator_list)}
+    def is_local_fixture(decorator):
+        target = decorator.func if isinstance(decorator, ast.Call) else decorator
+        return (
+            isinstance(target, ast.Attribute)
+            and isinstance(target.value, ast.Name)
+            and target.value.id == "pytest"
+            and target.attr == "fixture"
+        )
+
+    fixtures = {
+        n.name for n in tree.body
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+        and any(is_local_fixture(d) for d in n.decorator_list)
+    }
     errors = []
     for fn in tree.body:
         if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) or not fn.name.startswith("test"):

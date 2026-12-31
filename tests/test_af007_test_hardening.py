@@ -110,3 +110,12 @@ def test_oracle_corrects_simple_parametrized_expected_values():
     corrected = oracle_correct_literal_expectations(generated, oracle)
     assert "(1, 11)" in corrected
     assert "(2, 12)" in corrected
+
+def test_benchmark_mode_allows_local_and_builtin_pytest_fixtures():
+    code = (
+        "import pytest\\n"
+        "@pytest.fixture\\n"
+        "def local_value(): return 1\\n"
+        "def test_value(local_value, tmp_path): assert local_value == 1\\n"
+    )
+    assert invalid_parametrize_contract(code, benchmark_mode=True) == []
