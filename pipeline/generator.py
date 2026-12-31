@@ -174,7 +174,7 @@ CURRENT CODE:
                 "or plain syntactically valid Python. Do not include explanations."
             )
             error_type = "FIXER_OUTPUT_ERROR"
-            repair_history.append(f"[{error_type}]\\n{error}")
+            repair_history.append(f"[{error_type}]\n{error}")
             save_repair_history(path, repair_history)
             final_error = error
             _save_error_log(path, error)
@@ -185,7 +185,7 @@ CURRENT CODE:
         full_path.write_text(validated_code, encoding="utf-8")
 
         # Append this attempt to history and persist immediately
-        repair_history.append(f"[{error_type}]\\n{error}")
+        repair_history.append(f"[{error_type}]\n{error}")
         save_repair_history(path, repair_history)
 
         # On PYTEST_FAILURE, force the test file to be regenerated so stale

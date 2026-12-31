@@ -15,6 +15,7 @@ def strip_markdown(code: str) -> str:
     code = re.sub(r"```\n?", "", code)
     return code.strip()
 
+
 def extract_python_code(raw: str) -> tuple[str | None, str]:
     """Extract one valid Python fence, or accept plain Python only if it parses."""
     if not isinstance(raw, str) or not raw.strip():
