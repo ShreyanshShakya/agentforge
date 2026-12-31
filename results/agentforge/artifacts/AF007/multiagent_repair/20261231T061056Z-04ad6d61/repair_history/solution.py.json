@@ -1,0 +1,5 @@
+[
+  "[BENCHMARK_FAILURE]\nIndependent benchmark acceptance checks failed: [{\"case\": 5, \"error\": \"Expected []; got [[5, 2]]\"}]",
+  "[BENCHMARK_FAILURE]\nIndependent benchmark acceptance checks failed: [{\"case\": 5, \"error\": \"Expected []; got [[5, 2]]\"}]",
+  "[BENCHMARK_FAILURE]\nIndependent benchmark acceptance checks failed: [{\"case\": 5, \"error\": \"Expected []; got [[5, 2]]\"}]"
+]

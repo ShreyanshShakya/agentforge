@@ -1,0 +1,26 @@
+```python
+def find_missing_ranges(nums: list[int], lower: int, upper: int) -> list[list[int]]:
+    def find_range(start, end):
+        if start == end:
+            return []
+        return [[start, end]]
+
+    def find_missing(nums, lower, upper):
+        if lower > upper:
+            return []
+        if not nums:
+            return find_range(lower, upper)
+        ranges = []
+        prev = lower - 1
+        for num in nums:
+            if num == prev + 2:
+                ranges.append(find_range(prev + 1, num - 1))
+            prev = num
+        if prev + 1 <= upper:
+            ranges.append(find_range(prev + 1, upper))
+        return [range for sublist in ranges for range in sublist]
+
+    return find_missing(nums, lower, upper)
+```
+
+This solution defines a function `find_missing_ranges` that takes a list of integers `nums`, and two integers `lower` and `upper`. It returns a list of lists, where each inner list represents an inclusive range of integers in the range `[lower, upper]` that are absent from `nums`. The function uses a helper function `find_range` to create a single range and a helper function `find_missing` to iterate through `nums` and find all missing ranges. The solution is designed to be self-contained and uses only the Python standard library.

@@ -1,0 +1,9 @@
+{
+    "project_name": "find_missing_ranges",
+    "files": [
+        {
+            "path": "solution.py",
+            "description": "Implementation of the find_missing_ranges function"
+        }
+    ]
+}

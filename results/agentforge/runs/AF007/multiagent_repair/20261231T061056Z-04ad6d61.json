@@ -1,0 +1,237 @@
+{
+  "run_id": "20261231T061056Z-04ad6d61",
+  "suite_id": "agentforge-python-functions-v1",
+  "task_id": "AF007",
+  "difficulty": "medium",
+  "category": "algorithm",
+  "arm": "multiagent_repair",
+  "status": "completed",
+  "source": {
+    "repository": "https://github.com/ShreyanshShakya/agentforge",
+    "commit": "f58f7b5c5d3b477980e4ca0f6c4fcd51685bd7db",
+    "working_tree_dirty": false
+  },
+  "models": {
+    "planner": "qwen2.5:3b",
+    "coder": "qwen2.5-coder:7b"
+  },
+  "sampling": {
+    "seed": 42,
+    "temperature": 0.0
+  },
+  "environment": {
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "python": "3.13.18 (main, Oct 26 2026, 15:28:15) [GCC 13.3.0]",
+    "gpu_available": true,
+    "gpu_name": "Tesla T4",
+    "nvidia_smi": "Tesla T4, 15360 MiB",
+    "torch_version": "2.14.1+cu130",
+    "gpu_memory_gib": 14.56
+  },
+  "wall_clock_seconds": 78.781,
+  "model_calls": 15,
+  "fixer_calls": 3,
+  "prompt_tokens": 9725,
+  "completion_tokens": 3510,
+  "token_usage_available": true,
+  "pipeline_file_results": [
+    {
+      "path": "solution.py",
+      "success": false,
+      "attempts": 3,
+      "error": "Independent benchmark acceptance checks failed: [{\"case\": 5, \"error\": \"Expected []; got [[5, 2]]\"}]"
+    }
+  ],
+  "generated_test_placeholder_files": [],
+  "test_oracle_diagnostics": [
+    {
+      "path": "solution.py",
+      "status": "oracle_validated",
+      "collected_tests": 5
+    },
+    {
+      "path": "solution.py",
+      "status": "oracle_validated",
+      "collected_tests": 5
+    },
+    {
+      "path": "solution.py",
+      "status": "oracle_validated",
+      "collected_tests": 5
+    },
+    {
+      "path": "solution.py",
+      "status": "oracle_validated",
+      "collected_tests": 5
+    }
+  ],
+  "independent_score": {
+    "task_id": "AF007",
+    "function": "find_missing_ranges",
+    "solution_path": "/content/Portfolio-evaluations/results/agentforge/artifacts/AF007/multiagent_repair/20261231T061056Z-04ad6d61/project/solution.py",
+    "case_count": 5,
+    "passed_cases": 4,
+    "failed_cases": [
+      {
+        "case": 5,
+        "error": "Expected []; got [[5, 2]]"
+      }
+    ],
+    "all_tests_pass": false
+  },
+  "task_success": false,
+  "execution_error": null,
+  "output_directory": "/content/Portfolio-evaluations/results/agentforge/artifacts/AF007/multiagent_repair/20261231T061056Z-04ad6d61",
+  "llm_calls": [
+    {
+      "agent": "Analyst",
+      "model": "qwen2.5:3b",
+      "elapsed_seconds": 3.491805,
+      "prompt_eval_count": 138,
+      "eval_count": 288,
+      "total_duration_ns": 3487219013,
+      "load_duration_ns": 1081873,
+      "status": "success"
+    },
+    {
+      "agent": "Architect",
+      "model": "qwen2.5:3b",
+      "elapsed_seconds": 4.108247,
+      "prompt_eval_count": 352,
+      "eval_count": 332,
+      "total_duration_ns": 4106292818,
+      "load_duration_ns": 1070106,
+      "status": "success"
+    },
+    {
+      "agent": "Critic",
+      "model": "qwen2.5:3b",
+      "elapsed_seconds": 6.39766,
+      "prompt_eval_count": 688,
+      "eval_count": 500,
+      "total_duration_ns": 6395803530,
+      "load_duration_ns": 1326158,
+      "status": "success"
+    },
+    {
+      "agent": "Planner",
+      "model": "qwen2.5:3b",
+      "elapsed_seconds": 13.293397,
+      "prompt_eval_count": 1205,
+      "eval_count": 1032,
+      "total_duration_ns": 13291176429,
+      "load_duration_ns": 1523658,
+      "status": "success"
+    },
+    {
+      "agent": "Consensus",
+      "model": "qwen2.5:3b",
+      "elapsed_seconds": 7.295874,
+      "prompt_eval_count": 2269,
+      "eval_count": 500,
+      "total_duration_ns": 7293515397,
+      "load_duration_ns": 1224434,
+      "status": "success"
+    },
+    {
+      "agent": "File Planner",
+      "model": "qwen2.5:3b",
+      "elapsed_seconds": 0.714326,
+      "prompt_eval_count": 628,
+      "eval_count": 33,
+      "total_duration_ns": 712403272,
+      "load_duration_ns": 1058714,
+      "status": "success"
+    },
+    {
+      "agent": "Coder",
+      "model": "qwen2.5-coder:7b",
+      "elapsed_seconds": 5.324334,
+      "prompt_eval_count": 692,
+      "eval_count": 163,
+      "total_duration_ns": 5322507160,
+      "load_duration_ns": 1056285,
+      "status": "success"
+    },
+    {
+      "agent": "Import Validator",
+      "model": "qwen2.5-coder:7b",
+      "elapsed_seconds": 0.207651,
+      "prompt_eval_count": 351,
+      "eval_count": 2,
+      "total_duration_ns": 205187926,
+      "load_duration_ns": 1169409,
+      "status": "success"
+    },
+    {
+      "agent": "Test Generator",
+      "model": "qwen2.5-coder:7b",
+      "elapsed_seconds": 5.939465,
+      "prompt_eval_count": 1265,
+      "eval_count": 180,
+      "total_duration_ns": 5935725965,
+      "load_duration_ns": 3222286,
+      "status": "success"
+    },
+    {
+      "agent": "Fixer",
+      "model": "qwen2.5-coder:7b",
+      "elapsed_seconds": 5.006912,
+      "prompt_eval_count": 330,
+      "eval_count": 158,
+      "total_duration_ns": 5004308983,
+      "load_duration_ns": 1244421,
+      "status": "success"
+    },
+    {
+      "agent": "Import Validator",
+      "model": "qwen2.5-coder:7b",
+      "elapsed_seconds": 0.072272,
+      "prompt_eval_count": 351,
+      "eval_count": 2,
+      "total_duration_ns": 70562413,
+      "load_duration_ns": 935083,
+      "status": "success"
+    },
+    {
+      "agent": "Fixer",
+      "model": "qwen2.5-coder:7b",
+      "elapsed_seconds": 4.945919,
+      "prompt_eval_count": 361,
+      "eval_count": 158,
+      "total_duration_ns": 4944090650,
+      "load_duration_ns": 1204274,
+      "status": "success"
+    },
+    {
+      "agent": "Import Validator",
+      "model": "qwen2.5-coder:7b",
+      "elapsed_seconds": 0.072403,
+      "prompt_eval_count": 351,
+      "eval_count": 2,
+      "total_duration_ns": 70609318,
+      "load_duration_ns": 1315978,
+      "status": "success"
+    },
+    {
+      "agent": "Fixer",
+      "model": "qwen2.5-coder:7b",
+      "elapsed_seconds": 4.948207,
+      "prompt_eval_count": 393,
+      "eval_count": 158,
+      "total_duration_ns": 4946078120,
+      "load_duration_ns": 1261753,
+      "status": "success"
+    },
+    {
+      "agent": "Import Validator",
+      "model": "qwen2.5-coder:7b",
+      "elapsed_seconds": 0.072428,
+      "prompt_eval_count": 351,
+      "eval_count": 2,
+      "total_duration_ns": 70867452,
+      "load_duration_ns": 921323,
+      "status": "success"
+    }
+  ]
+}
