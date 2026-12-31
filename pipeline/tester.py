@@ -10,6 +10,14 @@ import re
 from pathlib import Path
 
 import config
+from pipeline.benchmark_test_hardening import (
+    boundary_case_guidance as _boundary_case_guidance,
+    public_source_symbols as _public_source_symbols,
+    invalid_source_imports as _invalid_source_imports,
+    invalid_api_redefinitions as _invalid_api_redefinitions,
+    invalid_parametrize_contract as _invalid_parametrize_contract,
+    oracle_correct_literal_expectations as _oracle_correct_literal_expectations,
+)
 from utils.cleaner import strip_markdown
 
 logger = logging.getLogger(__name__)
@@ -47,38 +55,6 @@ def _ensure_source_symbol_import(code: str, path: str, validated_code: str) -> s
     except (SyntaxError, ValueError):
         return code
 
-
-
-def _public_source_symbols(validated_code: str) -> set[str]:
-    """Return public top-level functions/classes defined by the candidate source."""
-    try:
-        tree = ast.parse(validated_code)
-    except SyntaxError:
-        return set()
-    return {
-        node.name for node in tree.body
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
-        and not node.name.startswith("_")
-    }
-
-
-def _invalid_source_imports(code: str, path: str, validated_code: str) -> list[str]:
-    """Find guessed names imported from the source module but absent from its code."""
-    try:
-        tree = ast.parse(code)
-    except SyntaxError:
-        return []  # Syntax repair is handled by _ensure_test_syntax.
-    module = Path(path).with_suffix("").as_posix().replace("/", ".")
-    allowed = _public_source_symbols(validated_code)
-    invalid = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module == module:
-            for alias in node.names:
-                if alias.name == "*":
-                    invalid.append(f"{module} import * (cannot verify the public API) ")
-                elif alias.name not in allowed:
-                    invalid.append(f"{module}.{alias.name}")
-    return sorted(set(invalid))
 
 
 def _strip_unrequested_output_capture(code: str, specification: str) -> str:
@@ -286,6 +262,7 @@ def _generate_test_code(
         f"CODE\n\n{validated_code}\n\n"
         "PUBLIC API (the only source-module symbols you may import):\n"
         + ", ".join(sorted(_public_source_symbols(validated_code)))
+        + _boundary_case_guidance(f"{consensus_output}\n{description}")
     )
     feedback = ""
     max_contract_attempts = 3
@@ -307,7 +284,11 @@ def _generate_test_code(
         code = strip_markdown(raw)
         code = _ensure_pytest_import(code)
         invalid = _invalid_source_imports(code, path, validated_code)
+        invalid.extend(_invalid_api_redefinitions(code, validated_code))
+        invalid.extend(_invalid_parametrize_contract(code, benchmark_mode=bool(getattr(config, "TEST_ORACLE_PATH", None))))
         if not invalid:
+            if getattr(config, "TEST_ORACLE_PATH", None):
+                code = _oracle_correct_literal_expectations(code, validated_code)
             code = _ensure_source_symbol_import(code, path, validated_code)
             code = _strip_unrequested_output_capture(
                 code, f"{consensus_output}\n{description}"
@@ -316,7 +297,7 @@ def _generate_test_code(
         feedback = (
             "\n\nCONTRACT VIOLATION IN YOUR PREVIOUS TEST OUTPUT: "
             + ", ".join(invalid)
-            + " are NOT defined in CODE. Regenerate the entire test file. "
+            + " are NOT defined in CODE or violate the source API/pytest contract. Regenerate the entire test file. "
             "Import and call ONLY the public API listed above. Do not call or "
             "assert against guessed helper functions. Return only valid pytest code.\n"
         )

@@ -11,7 +11,7 @@ from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import config
-from utils.cleaner import strip_markdown
+from utils.cleaner import extract_python_code, strip_markdown
 from utils.compiler import check_python_file
 from pipeline.tester import run_test_pipeline
 
@@ -166,7 +166,22 @@ CURRENT CODE:
             use_cache=False,  # Never cache fixer output — each attempt must be fresh
         )
 
-        validated_code = strip_markdown(fixed_code)
+        extracted_code, extraction_status = extract_python_code(fixed_code)
+        if extracted_code is None:
+            error = (
+                "Fixer output was not accepted as Python source "
+                f"({extraction_status}). Return exactly one valid Python code block "
+                "or plain syntactically valid Python. Do not include explanations."
+            )
+            error_type = "FIXER_OUTPUT_ERROR"
+            repair_history.append(f"[{error_type}]\n{error}")
+            save_repair_history(path, repair_history)
+            final_error = error
+            _save_error_log(path, error)
+            logger.warning("Rejected Fixer output for %s: %s", path, extraction_status)
+            continue
+
+        validated_code = extracted_code
         full_path.write_text(validated_code, encoding="utf-8")
 
         # Append this attempt to history and persist immediately
