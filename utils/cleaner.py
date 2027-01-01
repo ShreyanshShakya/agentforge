@@ -20,7 +20,9 @@ def extract_python_code(raw: str) -> tuple[str | None, str]:
     """Extract one valid Python fence, or accept plain Python only if it parses."""
     if not isinstance(raw, str) or not raw.strip():
         return None, "empty_output"
-    blocks = re.findall(r"```(?:python|py)\s*\n(.*?)```", raw, flags=re.IGNORECASE | re.DOTALL)
+    blocks = re.findall(
+        r"```(?:python|py)\s*\n(.*?)```", raw, flags=re.IGNORECASE | re.DOTALL
+    )
     if len(blocks) == 1:
         candidate, mode = blocks[0].strip(), "python_fence"
     elif len(blocks) > 1:

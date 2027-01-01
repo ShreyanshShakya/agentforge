@@ -8,21 +8,29 @@ import json
 import logging
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional, Any
-from dataclasses import dataclass, asdict, field
+from typing import List, Optional
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Request, Header, Depends
+from fastapi import (
+    FastAPI,
+    WebSocket,
+    WebSocketDisconnect,
+    HTTPException,
+    Request,
+    Header,
+    Depends,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from fastapi.responses import HTMLResponse, FileResponse
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 import sys
 import config
+
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from agents.autonomous_agent import AutonomousAgent, Goal, GoalStatus, Task
+from agents.autonomous_agent import AutonomousAgent
 from utils.memory import get_memory_store
 
 logger = logging.getLogger(__name__)
@@ -32,14 +40,19 @@ def verify_auth(authorization: Optional[str] = None) -> bool:
     """Verify Bearer token authentication against memory server secret key."""
     try:
         import config as agentforge_config
-        secret_key = getattr(agentforge_config.settings, 'secret_key', None) if hasattr(agentforge_config, 'settings') else None
+
+        secret_key = (
+            getattr(agentforge_config.settings, "secret_key", None)
+            if hasattr(agentforge_config, "settings")
+            else None
+        )
     except Exception:
         secret_key = None
     if not secret_key or secret_key == "change-me-in-production":
         return False
     if not authorization or not authorization.startswith("Bearer "):
         return False
-    token = authorization[len("Bearer "):]
+    token = authorization[len("Bearer ") :]
     return token == secret_key
 
 
@@ -59,6 +72,7 @@ _RATE_LIMIT_MAX_REQUESTS = 30  # max requests per window
 def check_rate_limit(client_id: str) -> bool:
     """Check if client has exceeded rate limit. Returns True if allowed."""
     import time as _time
+
     now = _time.time()
     window_start = now - _RATE_LIMIT_WINDOW
     if client_id not in _rate_limits:
@@ -101,6 +115,7 @@ TEMPLATES_DIR.mkdir(exist_ok=True)
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
+
 # Global state for connected WebSocket clients
 class ConnectionManager:
     def __init__(self):
@@ -141,11 +156,13 @@ class ConnectionManager:
         while self.agent and self.agent.running:
             try:
                 status = self.agent.get_status()
-                await self.broadcast({
-                    "type": "status_update",
-                    "data": status,
-                    "timestamp": datetime.now().isoformat()
-                })
+                await self.broadcast(
+                    {
+                        "type": "status_update",
+                        "data": status,
+                        "timestamp": datetime.now().isoformat(),
+                    }
+                )
             except Exception as e:
                 logger.error(f"Broadcast error: {e}")
             await asyncio.sleep(1)  # Update every second
@@ -183,14 +200,21 @@ async def index(request: Request):
 
 
 @app.get("/api/status")
-async def get_status(authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
+async def get_status(
+    authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)
+):
     if not manager.agent:
         return {"running": False, "message": "No agent running"}
     return manager.agent.get_status()
 
 
 @app.post("/api/agent/start")
-async def start_agent(request: StartAgentRequest, authorization: Optional[str] = Header(None), _auth: bool = Depends(require_auth), _rl: bool = Depends(rate_limit_dependency)):
+async def start_agent(
+    request: StartAgentRequest,
+    authorization: Optional[str] = Header(None),
+    _auth: bool = Depends(require_auth),
+    _rl: bool = Depends(rate_limit_dependency),
+):
     if manager.agent and manager.agent.running:
         raise HTTPException(status_code=400, detail="Agent already running")
 
@@ -246,25 +270,49 @@ async def start_agent(request: StartAgentRequest, authorization: Optional[str] =
 
     # Set up callbacks for real-time updates
     def on_goal_complete(goal):
-        asyncio.create_task(manager.broadcast({
-            "type": "goal_complete",
-            "data": {"id": goal.id, "description": goal.description, "status": goal.status.value},
-            "timestamp": datetime.now().isoformat()
-        }))
+        asyncio.create_task(
+            manager.broadcast(
+                {
+                    "type": "goal_complete",
+                    "data": {
+                        "id": goal.id,
+                        "description": goal.description,
+                        "status": goal.status.value,
+                    },
+                    "timestamp": datetime.now().isoformat(),
+                }
+            )
+        )
 
     def on_task_complete(task):
-        asyncio.create_task(manager.broadcast({
-            "type": "task_complete",
-            "data": {"id": task.id, "description": task.description, "agent_type": task.agent_type},
-            "timestamp": datetime.now().isoformat()
-        }))
+        asyncio.create_task(
+            manager.broadcast(
+                {
+                    "type": "task_complete",
+                    "data": {
+                        "id": task.id,
+                        "description": task.description,
+                        "agent_type": task.agent_type,
+                    },
+                    "timestamp": datetime.now().isoformat(),
+                }
+            )
+        )
 
     def on_error(task, error):
-        asyncio.create_task(manager.broadcast({
-            "type": "task_error",
-            "data": {"id": task.id, "description": task.description, "error": str(error)},
-            "timestamp": datetime.now().isoformat()
-        }))
+        asyncio.create_task(
+            manager.broadcast(
+                {
+                    "type": "task_error",
+                    "data": {
+                        "id": task.id,
+                        "description": task.description,
+                        "error": str(error),
+                    },
+                    "timestamp": datetime.now().isoformat(),
+                }
+            )
+        )
 
     agent.on_goal_complete = on_goal_complete
     agent.on_task_complete = on_task_complete
@@ -282,24 +330,32 @@ async def run_agent_background(agent: AutonomousAgent):
     """Run the autonomous agent in background"""
     try:
         summary = agent.run()
-        await manager.broadcast({
-            "type": "agent_finished",
-            "data": summary,
-            "timestamp": datetime.now().isoformat()
-        })
+        await manager.broadcast(
+            {
+                "type": "agent_finished",
+                "data": summary,
+                "timestamp": datetime.now().isoformat(),
+            }
+        )
     except Exception as e:
         logger.exception("Agent error")
-        await manager.broadcast({
-            "type": "agent_error",
-            "data": {"error": str(e)},
-            "timestamp": datetime.now().isoformat()
-        })
+        await manager.broadcast(
+            {
+                "type": "agent_error",
+                "data": {"error": str(e)},
+                "timestamp": datetime.now().isoformat(),
+            }
+        )
     finally:
         manager.agent = None
 
 
 @app.post("/api/agent/stop")
-async def stop_agent(authorization: Optional[str] = Header(None), _auth: bool = Depends(require_auth), _rl: bool = Depends(rate_limit_dependency)):
+async def stop_agent(
+    authorization: Optional[str] = Header(None),
+    _auth: bool = Depends(require_auth),
+    _rl: bool = Depends(rate_limit_dependency),
+):
     if manager.agent:
         manager.agent.stop()
         return {"status": "stopping"}
@@ -307,15 +363,24 @@ async def stop_agent(authorization: Optional[str] = Header(None), _auth: bool = 
 
 
 @app.post("/api/agent/goal")
-async def add_goal(request: GoalRequest, authorization: Optional[str] = Header(None), _auth: bool = Depends(require_auth), _rl: bool = Depends(rate_limit_dependency)):
+async def add_goal(
+    request: GoalRequest,
+    authorization: Optional[str] = Header(None),
+    _auth: bool = Depends(require_auth),
+    _rl: bool = Depends(rate_limit_dependency),
+):
     if not manager.agent:
         raise HTTPException(status_code=400, detail="No agent running")
-    goal_id = manager.agent.add_goal(request.description, request.priority, request.tags)
+    goal_id = manager.agent.add_goal(
+        request.description, request.priority, request.tags
+    )
     return {"goal_id": goal_id}
 
 
 @app.get("/api/agent/goals")
-async def list_goals(authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
+async def list_goals(
+    authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)
+):
     if not manager.agent:
         return {"goals": []}
     return {
@@ -327,7 +392,7 @@ async def list_goals(authorization: Optional[str] = Header(None), _: bool = Depe
                 "priority": g.priority,
                 "tags": g.tags,
                 "created_at": g.created_at,
-                "subtasks": g.subtasks
+                "subtasks": g.subtasks,
             }
             for g in manager.agent.goals.values()
         ]
@@ -335,7 +400,9 @@ async def list_goals(authorization: Optional[str] = Header(None), _: bool = Depe
 
 
 @app.get("/api/agent/tasks")
-async def list_tasks(authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
+async def list_tasks(
+    authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)
+):
     if not manager.agent:
         return {"tasks": []}
     return {
@@ -348,7 +415,7 @@ async def list_tasks(authorization: Optional[str] = Header(None), _: bool = Depe
                 "status": t.status.value,
                 "attempts": t.attempts,
                 "result": t.result[:500] if t.result else None,
-                "error": t.error
+                "error": t.error,
             }
             for t in manager.agent.tasks.values()
         ]
@@ -356,7 +423,9 @@ async def list_tasks(authorization: Optional[str] = Header(None), _: bool = Depe
 
 
 @app.get("/api/project/files")
-async def list_project_files(authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
+async def list_project_files(
+    authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)
+):
     """List generated project files"""
     project_dir = config.PROJECT_DIR
     if not project_dir.exists():
@@ -366,11 +435,13 @@ async def list_project_files(authorization: Optional[str] = Header(None), _: boo
     for f in project_dir.rglob("*"):
         if f.is_file():
             rel = f.relative_to(project_dir)
-            files.append({
-                "path": str(rel),
-                "size": f.stat().st_size,
-                "modified": datetime.fromtimestamp(f.stat().st_mtime).isoformat()
-            })
+            files.append(
+                {
+                    "path": str(rel),
+                    "size": f.stat().st_size,
+                    "modified": datetime.fromtimestamp(f.stat().st_mtime).isoformat(),
+                }
+            )
     return {"files": files}
 
 
@@ -395,23 +466,39 @@ async def get_file(path: str):
 
 # Memory endpoints
 @app.get("/api/memory/stats")
-async def memory_stats(project_id: str = "default", authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
+async def memory_stats(
+    project_id: str = "default",
+    authorization: Optional[str] = Header(None),
+    _: bool = Depends(require_auth),
+):
     store = get_memory_store(project_id)
     return store.stats()
 
 
 @app.post("/api/memory/search")
-async def memory_search(request: MemoryQueryRequest, authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
+async def memory_search(
+    request: MemoryQueryRequest,
+    authorization: Optional[str] = Header(None),
+    _: bool = Depends(require_auth),
+):
     from utils.memory import recall_relevant
+
     result = recall_relevant(request.query, max_entries=request.top_k)
     return {"results": result}
 
 
 @app.get("/api/memory/entries")
-async def memory_entries(project_id: str = "default", category: str = None, limit: int = 50,
-                         authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
+async def memory_entries(
+    project_id: str = "default",
+    category: str = None,
+    limit: int = 50,
+    authorization: Optional[str] = Header(None),
+    _: bool = Depends(require_auth),
+):
     store = get_memory_store(project_id)
-    entries = store.get_recent(category, limit) if category else store.get_recent(limit=limit)
+    entries = (
+        store.get_recent(category, limit) if category else store.get_recent(limit=limit)
+    )
     return {"entries": [e.to_dict() for e in entries]}
 
 
@@ -426,11 +513,13 @@ async def websocket_endpoint(websocket: WebSocket, authorization: Optional[str] 
         # Send initial status if agent is running
         if manager.agent:
             status = manager.agent.get_status()
-            await websocket.send_json({
-                "type": "status_update",
-                "data": status,
-                "timestamp": datetime.now().isoformat()
-            })
+            await websocket.send_json(
+                {
+                    "type": "status_update",
+                    "data": status,
+                    "timestamp": datetime.now().isoformat(),
+                }
+            )
 
         while True:
             # Keep connection alive, handle incoming messages if needed
@@ -447,4 +536,5 @@ async def websocket_endpoint(websocket: WebSocket, authorization: Optional[str] 
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run(app, host="0.0.0.0", port=8080)

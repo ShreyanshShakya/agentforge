@@ -7,15 +7,15 @@ from pathlib import Path
 
 # ─── Paths ────────────────────────────────────────────────────────────────────
 
-ROOT_DIR    = Path(__file__).parent.resolve()
-OUTPUT_DIR  = ROOT_DIR / "output"
-CACHE_DIR   = OUTPUT_DIR / "cache"
-ERRORS_DIR  = OUTPUT_DIR / "errors"
+ROOT_DIR = Path(__file__).parent.resolve()
+OUTPUT_DIR = ROOT_DIR / "output"
+CACHE_DIR = OUTPUT_DIR / "cache"
+ERRORS_DIR = OUTPUT_DIR / "errors"
 PROJECT_DIR = OUTPUT_DIR / "project"
-REPAIR_DIR  = OUTPUT_DIR / "repair_history"
+REPAIR_DIR = OUTPUT_DIR / "repair_history"
 
-SPEC_FILE       = OUTPUT_DIR / "specification.md"
-FILE_PLAN_FILE  = OUTPUT_DIR / "file_plan.json"
+SPEC_FILE = OUTPUT_DIR / "specification.md"
+FILE_PLAN_FILE = OUTPUT_DIR / "file_plan.json"
 
 # ─── Available Models ─────────────────────────────────────────────────────────
 # Users can select any model from this list via --planner-model / --coder-model
@@ -40,41 +40,41 @@ AVAILABLE_MODELS = [
 # "coder"   models are used for code-generation agents (coder, fixer, etc.)
 
 DEFAULT_PLANNER_MODEL = "qwen2.5:3b"
-DEFAULT_CODER_MODEL   = "qwen2.5-coder:7b"
+DEFAULT_CODER_MODEL = "qwen2.5-coder:7b"
 
 # ─── Agent num_predict Defaults ───────────────────────────────────────────────
 
 NUM_PREDICT = {
-    "analyst":          500,
-    "architect":        700,
-    "critic":           500,
-    "planner":         1200,
-    "consensus":        500,
-    "file_planner":    3000,
-    "coder":           4000,
-    "fixer":           3000,
-    "import_validator":1000,
-    "test_generator":  1200,
-    "validator":       3000,
+    "analyst": 500,
+    "architect": 700,
+    "critic": 500,
+    "planner": 1200,
+    "consensus": 500,
+    "file_planner": 3000,
+    "coder": 4000,
+    "fixer": 3000,
+    "import_validator": 1000,
+    "test_generator": 1200,
+    "validator": 3000,
 }
 
 # ─── Pipeline Settings ────────────────────────────────────────────────────────
 
-MAX_RETRIES        = 3      # Max fixer retry attempts per file
-SUBPROCESS_TIMEOUT = 60     # Seconds before a test subprocess is killed
-MAX_WORKERS        = 4      # ThreadPoolExecutor workers for parallel generation
+MAX_RETRIES = 3  # Max fixer retry attempts per file
+SUBPROCESS_TIMEOUT = 60  # Seconds before a test subprocess is killed
+MAX_WORKERS = 4  # ThreadPoolExecutor workers for parallel generation
 
 # ─── Logging ──────────────────────────────────────────────────────────────────
 
-LOG_LEVEL  = "INFO"   # DEBUG | INFO | WARNING | ERROR
+LOG_LEVEL = "INFO"  # DEBUG | INFO | WARNING | ERROR
 LOG_FORMAT = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
-LOG_DATE   = "%H:%M:%S"
+LOG_DATE = "%H:%M:%S"
 
 # ─── v1.0: Autonomous Agent Settings ──────────────────────────────────────────
 
-AUTONOMOUS_MAX_ITERATIONS   = 50      # Max autonomous loop iterations
-AUTONOMOUS_GOAL_TIMEOUT     = 300     # Seconds before goal times out
-AUTONOMOUS_IDLE_THRESHOLD   = 3       # Idle cycles before proposing new tasks
+AUTONOMOUS_MAX_ITERATIONS = 50  # Max autonomous loop iterations
+AUTONOMOUS_GOAL_TIMEOUT = 300  # Seconds before goal times out
+AUTONOMOUS_IDLE_THRESHOLD = 3  # Idle cycles before proposing new tasks
 
 # ─── v1.0: Multi-Language Support ─────────────────────────────────────────────
 
@@ -156,13 +156,13 @@ LANGUAGE_DETECTION_ENABLED = True
 
 # ─── v1.0: Long-Term Project Memory ───────────────────────────────────────────
 
-MEMORY_DIR           = OUTPUT_DIR / "memory"
-MEMORY_VECTOR_STORE  = MEMORY_DIR / "vectors"
+MEMORY_DIR = OUTPUT_DIR / "memory"
+MEMORY_VECTOR_STORE = MEMORY_DIR / "vectors"
 MEMORY_EMBEDDINGS_MODEL = "nomic-embed-text"  # Ollama embedding model
-MEMORY_MAX_ENTRIES   = 10000
+MEMORY_MAX_ENTRIES = 10000
 MEMORY_SIMILARITY_THRESHOLD = 0.75
-MEMORY_TTL_DAYS      = 90
-MEMORY_AUTO_SAVE     = True
+MEMORY_TTL_DAYS = 90
+MEMORY_AUTO_SAVE = True
 
 # ─── Paths (extended) ──────────────────────────────────────────────────────────
 

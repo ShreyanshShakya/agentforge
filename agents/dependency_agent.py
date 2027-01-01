@@ -51,11 +51,11 @@ def resolve_dependencies(project_dir: Optional[Path] = None) -> tuple[bool, str 
 
     # ── Locate pip inside the venv ────────────────────────────────────────────
     if (venv_dir / "bin" / "pip").exists():
-        pip = str(venv_dir / "bin" / "pip")       # Linux / macOS
+        pip = str(venv_dir / "bin" / "pip")  # Linux / macOS
     elif (venv_dir / "Scripts" / "pip.exe").exists():
         pip = str(venv_dir / "Scripts" / "pip.exe")  # Windows
     else:
-        pip = str(venv_dir / "bin" / "pip")        # fallback
+        pip = str(venv_dir / "bin" / "pip")  # fallback
 
     # ── Install requirements ──────────────────────────────────────────────────
     logger.info("DependencyAgent: installing %s", req_file)
@@ -63,7 +63,7 @@ def resolve_dependencies(project_dir: Optional[Path] = None) -> tuple[bool, str 
         [pip, "install", "-r", str(req_file), "--quiet"],
         capture_output=True,
         text=True,
-        timeout=config.SUBPROCESS_TIMEOUT * 5,   # allow longer for downloads
+        timeout=config.SUBPROCESS_TIMEOUT * 5,  # allow longer for downloads
         cwd=str(project_dir),
     )
 

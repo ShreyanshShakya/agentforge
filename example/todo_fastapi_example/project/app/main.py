@@ -9,18 +9,23 @@ from app.database import get_db, create_tables
 
 app = FastAPI()
 
+
 # Create tables on application startup
 @app.on_event("startup")
 async def startup():
     await create_tables()
 
+
 # Include routers
 app.include_router(todos_router)
 app.include_router(admin_router)
 
+
 # Example endpoint to authenticate a user
 @app.post("/token", response_model=LoginResponse)
-async def login_for_access_token(db: Session = Depends(get_db), form_data: OAuth2PasswordRequestForm = Depends()):
+async def login_for_access_token(
+    db: Session = Depends(get_db), form_data: OAuth2PasswordRequestForm = Depends()
+):
     user = authenticate_user(db, form_data.username, form_data.password)
     if not user:
         raise HTTPException(
@@ -34,22 +39,27 @@ async def login_for_access_token(db: Session = Depends(get_db), form_data: OAuth
     )
     return {"access_token": access_token, "token_type": "bearer"}
 
+
 # Example endpoint to search todos
 @app.get("/search/todos", response_model=SearchResponse)
 async def search_todo(query: str, db: Session = Depends(get_db)):
     results = await search_todos(db, query)
     return {"results": results}
 
+
 # Example endpoint to send a notification
 @app.post("/send-notification", status_code=status.HTTP_204_NO_CONTENT)
 async def send_notif(payload: NotificationSchema, db: Session = Depends(get_db)):
     await send_notification(db, payload)
 
+
 # Add test file if missing
 import pytest
+
 
 @pytest.fixture(scope="module")
 def client():
     from fastapi.testclient import TestClient
+
     with TestClient(app) as client:
         yield client

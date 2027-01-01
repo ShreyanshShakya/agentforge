@@ -24,7 +24,7 @@ def parse_json(text: str) -> dict:
 
     # Slow path: find the outermost { ... } block
     start = text.find("{")
-    end   = text.rfind("}")
+    end = text.rfind("}")
     if start != -1 and end != -1 and end > start:
         snippet = text[start : end + 1]
         try:

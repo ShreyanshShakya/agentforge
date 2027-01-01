@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class GitConfig:
     """Git configuration for a project"""
+
     repo_url: str = ""
     branch: str = "main"
     username: str = "AgentForge"
@@ -31,6 +32,7 @@ class GitConfig:
 @dataclass
 class GitStatus:
     """Status of git repository"""
+
     is_repo: bool = False
     current_branch: str = ""
     has_changes: bool = False
@@ -79,7 +81,7 @@ class GitIntegration:
                 capture_output=True,
                 text=True,
                 timeout=60,
-                env=env
+                env=env,
             )
             return result.returncode, result.stdout.strip(), result.stderr.strip()
         except subprocess.TimeoutExpired:
@@ -113,7 +115,13 @@ class GitIntegration:
         files = list(self.project_dir.rglob("*"))
         if any(f.is_file() for f in files):
             self._run_git(["add", "-A"])
-            self._run_git(["commit", "-m", f"{self.git_config.commit_message_prefix}Initial commit"])
+            self._run_git(
+                [
+                    "commit",
+                    "-m",
+                    f"{self.git_config.commit_message_prefix}Initial commit",
+                ]
+            )
 
         logger.info("Git repository initialized")
         return True
@@ -137,26 +145,35 @@ class GitIntegration:
         # Status porcelain
         code, out, _ = self._run_git(["status", "--porcelain"])
         if code == 0 and out:
-            for line in out.split('\n'):
+            for line in out.split("\n"):
                 if not line:
                     continue
                 status_code = line[:2]
                 filepath = line[3:]
-                if status_code[0] in ('M', 'A', 'D', 'R', 'C'):
+                if status_code[0] in ("M", "A", "D", "R", "C"):
                     status.staged_files.append(filepath)
-                if status_code[1] in ('M', 'D'):
+                if status_code[1] in ("M", "D"):
                     status.unstaged_files.append(filepath)
-                if status_code == '??':
+                if status_code == "??":
                     status.untracked_files.append(filepath)
 
-        status.has_changes = bool(status.staged_files or status.unstaged_files or status.untracked_files)
+        status.has_changes = bool(
+            status.staged_files or status.unstaged_files or status.untracked_files
+        )
 
         # Check ahead/behind
         if self.git_config.repo_url:
             self._run_git(["fetch", self.git_config.remote_name])
-            code, out, _ = self._run_git(["rev-list", "--left-right", "--count", f"{self.git_config.remote_name}/{self.git_config.branch}...HEAD"])
+            code, out, _ = self._run_git(
+                [
+                    "rev-list",
+                    "--left-right",
+                    "--count",
+                    f"{self.git_config.remote_name}/{self.git_config.branch}...HEAD",
+                ]
+            )
             if code == 0 and out:
-                parts = out.split('\t')
+                parts = out.split("\t")
                 if len(parts) == 2:
                     status.ahead = int(parts[0])
                     status.behind = int(parts[1])
@@ -168,7 +185,9 @@ class GitIntegration:
 
         return status
 
-    def commit_all(self, message: str = None, files: List[str] = None) -> Tuple[bool, str]:
+    def commit_all(
+        self, message: str = None, files: List[str] = None
+    ) -> Tuple[bool, str]:
         """Stage and commit all changes"""
         if files:
             for f in files:
@@ -180,7 +199,10 @@ class GitIntegration:
             if code != 0:
                 return False, f"Failed to add files: {err}"
 
-        commit_msg = message or f"{self.git_config.commit_message_prefix}Auto-commit generated files"
+        commit_msg = (
+            message
+            or f"{self.git_config.commit_message_prefix}Auto-commit generated files"
+        )
         code, out, err = self._run_git(["commit", "-m", commit_msg])
         if code != 0:
             if "nothing to commit" in err.lower():
@@ -219,7 +241,9 @@ class GitIntegration:
 
         return True, out
 
-    def create_branch(self, branch_name: str, checkout: bool = True) -> Tuple[bool, str]:
+    def create_branch(
+        self, branch_name: str, checkout: bool = True
+    ) -> Tuple[bool, str]:
         """Create and optionally checkout a new branch"""
         args = ["checkout", "-b", branch_name] if checkout else ["branch", branch_name]
         code, out, err = self._run_git(args)
@@ -244,24 +268,28 @@ class GitIntegration:
 
     def get_log(self, count: int = 10) -> List[dict]:
         """Get recent commit log"""
-        code, out, err = self._run_git(["log", f"-{count}", "--pretty=format:%H|%h|%an|%ae|%at|%s"])
+        code, out, err = self._run_git(
+            ["log", f"-{count}", "--pretty=format:%H|%h|%an|%ae|%at|%s"]
+        )
         if code != 0:
             return []
 
         commits = []
-        for line in out.split('\n'):
+        for line in out.split("\n"):
             if not line:
                 continue
-            parts = line.split('|', 5)
+            parts = line.split("|", 5)
             if len(parts) == 6:
-                commits.append({
-                    "hash": parts[0],
-                    "short_hash": parts[1],
-                    "author_name": parts[2],
-                    "author_email": parts[3],
-                    "timestamp": int(parts[4]),
-                    "message": parts[5]
-                })
+                commits.append(
+                    {
+                        "hash": parts[0],
+                        "short_hash": parts[1],
+                        "author_name": parts[2],
+                        "author_email": parts[3],
+                        "timestamp": int(parts[4]),
+                        "message": parts[5],
+                    }
+                )
         return commits
 
     def add_remote(self, name: str, url: str) -> Tuple[bool, str]:
@@ -281,8 +309,13 @@ class GitIntegration:
         return False
 
 
-def auto_commit_generated(project_dir: Path = None, message: str = None, push: bool = False,
-                         repo_url: str = None, branch: str = "main") -> Tuple[bool, str]:
+def auto_commit_generated(
+    project_dir: Path = None,
+    message: str = None,
+    push: bool = False,
+    repo_url: str = None,
+    branch: str = "main",
+) -> Tuple[bool, str]:
     """
     Convenience function to auto-commit generated project files
 
@@ -296,11 +329,7 @@ def auto_commit_generated(project_dir: Path = None, message: str = None, push: b
     Returns:
         (success, message)
     """
-    git_config = GitConfig(
-        repo_url=repo_url or "",
-        branch=branch,
-        auto_push=push
-    )
+    git_config = GitConfig(repo_url=repo_url or "", branch=branch, auto_push=push)
 
     git = GitIntegration(project_dir, git_config)
 
@@ -327,8 +356,13 @@ def auto_commit_generated(project_dir: Path = None, message: str = None, push: b
 class GitAgentCallbacks:
     """Callbacks for autonomous agent to auto-commit on milestones"""
 
-    def __init__(self, git_integration: GitIntegration, commit_on_goal: bool = True,
-                 commit_on_iteration: int = 5, push_on_commit: bool = False):
+    def __init__(
+        self,
+        git_integration: GitIntegration,
+        commit_on_goal: bool = True,
+        commit_on_iteration: int = 5,
+        push_on_commit: bool = False,
+    ):
         self.git = git_integration
         self.commit_on_goal = commit_on_goal
         self.commit_on_iteration = commit_on_iteration
@@ -348,11 +382,16 @@ class GitAgentCallbacks:
     def on_task_complete(self, task):
         """Called when a task is completed"""
         self.iteration_count += 1
-        if self.commit_on_iteration and self.iteration_count % self.commit_on_iteration == 0:
+        if (
+            self.commit_on_iteration
+            and self.iteration_count % self.commit_on_iteration == 0
+        ):
             msg = f"{self.git.git_config.commit_message_prefix}Iteration {self.iteration_count}: completed task {task.id}"
             success, result = self.git.commit_all(msg)
             if success and "No changes" not in result:
-                logger.info(f"Auto-committed on iteration {self.iteration_count}: {result}")
+                logger.info(
+                    f"Auto-committed on iteration {self.iteration_count}: {result}"
+                )
                 if self.push_on_commit:
                     self.git.push()
 

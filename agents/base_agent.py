@@ -31,9 +31,7 @@ class BaseAgent:
     # ── Cache helpers ──────────────────────────────────────────────────────────
 
     def _cache_path(self, task: str):
-        key = hashlib.md5(
-            f"{self.system_prompt}{task}".encode("utf-8")
-        ).hexdigest()
+        key = hashlib.md5(f"{self.system_prompt}{task}".encode("utf-8")).hexdigest()
         safe_name = self.name.replace(" ", "_")
         config.CACHE_DIR.mkdir(parents=True, exist_ok=True)
         return config.CACHE_DIR / f"{safe_name}_{key}.txt"
@@ -83,7 +81,7 @@ class BaseAgent:
                     model=self.model,
                     messages=[
                         {"role": "system", "content": self.system_prompt},
-                        {"role": "user",   "content": task},
+                        {"role": "user", "content": task},
                     ],
                     options={"num_predict": self.num_predict},
                 )

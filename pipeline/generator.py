@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 
 # ── Persistent repair memory ───────────────────────────────────────────────────
 
+
 def _repair_history_path(path: str) -> Path:
     """Return the JSON file path that stores repair history for a source file."""
     safe = path.replace("/", "_").replace("\\", "_")
@@ -50,6 +51,7 @@ def save_repair_history(path: str, history: list[str]) -> None:
 
 # ── Single-file generation ─────────────────────────────────────────────────────
 
+
 def generate_file(
     file_info: dict[str, Any],
     consensus_output: str,
@@ -65,9 +67,9 @@ def generate_file(
     Returns a result dict:
         { "path": str, "success": bool, "attempts": int, "error": str|None }
     """
-    path        = file_info["path"]
+    path = file_info["path"]
     description = file_info["description"]
-    depends_on  = file_info.get("depends_on", [])
+    depends_on = file_info.get("depends_on", [])
     context_structure = "\n".join([path] + depends_on)
 
     full_path: Path = config.PROJECT_DIR / path
@@ -124,8 +126,15 @@ Return only file content.
 
     # ── Validate ───────────────────────────────────────────────────────────────
     is_valid, error, error_type = _validate(
-        path, validated_code, context_structure, full_path,
-        consensus_output, description, import_validator, test_generator, use_cache,
+        path,
+        validated_code,
+        context_structure,
+        full_path,
+        consensus_output,
+        description,
+        import_validator,
+        test_generator,
+        use_cache,
     )
 
     if is_valid:
@@ -138,7 +147,13 @@ Return only file content.
     final_error = error
 
     for attempt in range(1, config.MAX_RETRIES + 1):
-        logger.warning("Fix attempt %d/%d for: %s [%s]", attempt, config.MAX_RETRIES, path, error_type)
+        logger.warning(
+            "Fix attempt %d/%d for: %s [%s]",
+            attempt,
+            config.MAX_RETRIES,
+            path,
+            error_type,
+        )
 
         formatted_history = "\n---\n".join(repair_history)
 
@@ -191,12 +206,19 @@ CURRENT CODE:
 
         # On PYTEST_FAILURE, force the test file to be regenerated so stale
         # broken tests don't keep blocking valid source code.
-        force_regen = (error_type == "PYTEST_FAILURE")
+        force_regen = error_type == "PYTEST_FAILURE"
 
         is_valid, error, error_type = _validate(
-            path, validated_code, context_structure, full_path,
-            consensus_output, description, import_validator, test_generator,
-            use_cache, force_regenerate_tests=force_regen,
+            path,
+            validated_code,
+            context_structure,
+            full_path,
+            consensus_output,
+            description,
+            import_validator,
+            test_generator,
+            use_cache,
+            force_regenerate_tests=force_regen,
         )
 
         if is_valid:
@@ -208,12 +230,26 @@ CURRENT CODE:
         _save_error_log(path, error)
 
     logger.error("✗ Still failing after %d attempts: %s", config.MAX_RETRIES, path)
-    return {"path": path, "success": False, "attempts": config.MAX_RETRIES, "error": final_error}
+    return {
+        "path": path,
+        "success": False,
+        "attempts": config.MAX_RETRIES,
+        "error": final_error,
+    }
 
 
-def _validate(path: str, validated_code: str, context_structure: str, full_path: Path,
-              consensus_output: str, description: str, import_validator: Any, test_generator: Any,
-              use_cache: bool, force_regenerate_tests: bool = False) -> tuple[bool, str | None, str | None]:
+def _validate(
+    path: str,
+    validated_code: str,
+    context_structure: str,
+    full_path: Path,
+    consensus_output: str,
+    description: str,
+    import_validator: Any,
+    test_generator: Any,
+    use_cache: bool,
+    force_regenerate_tests: bool = False,
+) -> tuple[bool, str | None, str | None]:
     """Run compilation check then full test pipeline. Returns (is_valid, error, error_type)."""
     if not path.endswith(".py"):
         return True, None, None
@@ -223,9 +259,16 @@ def _validate(path: str, validated_code: str, context_structure: str, full_path:
         return False, error, "COMPILATION_ERROR"
 
     is_valid, error, error_type = run_test_pipeline(
-        path, validated_code, context_structure, full_path,
-        consensus_output, description, import_validator, test_generator,
-        use_cache, force_regenerate_tests=force_regenerate_tests,
+        path,
+        validated_code,
+        context_structure,
+        full_path,
+        consensus_output,
+        description,
+        import_validator,
+        test_generator,
+        use_cache,
+        force_regenerate_tests=force_regenerate_tests,
     )
     if not is_valid:
         return is_valid, error, error_type
@@ -237,11 +280,17 @@ def _validate(path: str, validated_code: str, context_structure: str, full_path:
         verdict = acceptance_validator(path, full_path)
         if isinstance(verdict, dict) and not verdict.get("all_tests_pass", False):
             details = json.dumps(verdict.get("failed_cases", []), ensure_ascii=False)
-            return False, (
-                "Independent benchmark acceptance checks failed: " + details[:12000]
-            ), "BENCHMARK_FAILURE"
+            return (
+                False,
+                ("Independent benchmark acceptance checks failed: " + details[:12000]),
+                "BENCHMARK_FAILURE",
+            )
         if verdict is False:
-            return False, "Independent benchmark acceptance checks failed.", "BENCHMARK_FAILURE"
+            return (
+                False,
+                "Independent benchmark acceptance checks failed.",
+                "BENCHMARK_FAILURE",
+            )
     return True, None, None
 
 
@@ -254,6 +303,7 @@ def _save_error_log(path: str, error: str) -> None:
 
 
 # ── Parallel generation entry point ───────────────────────────────────────────
+
 
 def generate_all_files(
     file_plan: list[dict[str, Any]],
@@ -282,18 +332,23 @@ def generate_all_files(
     completed_paths: set[str] = set()
     remaining = list(file_plan)
 
-    logger.info("Starting parallel generation: %d files, %d workers", len(file_plan), workers)
+    logger.info(
+        "Starting parallel generation: %d files, %d workers", len(file_plan), workers
+    )
 
     while remaining:
         # Files whose dependencies are all satisfied
         ready = [
-            fi for fi in remaining
+            fi
+            for fi in remaining
             if all(dep in completed_paths for dep in fi.get("depends_on", []))
         ]
 
         if not ready:
             # Circular dependency or unsatisfiable deps — fall back to sequential
-            logger.warning("Dependency deadlock detected; processing remaining files sequentially.")
+            logger.warning(
+                "Dependency deadlock detected; processing remaining files sequentially."
+            )
             ready = remaining
 
         remaining = [fi for fi in remaining if fi not in ready]
@@ -302,8 +357,12 @@ def generate_all_files(
             futures = {
                 executor.submit(
                     generate_file,
-                    fi, consensus_output,
-                    coder, fixer, import_validator, test_generator,
+                    fi,
+                    consensus_output,
+                    coder,
+                    fixer,
+                    import_validator,
+                    test_generator,
                     use_cache,
                 ): fi["path"]
                 for fi in ready

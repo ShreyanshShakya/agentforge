@@ -3,8 +3,6 @@ utils/language.py
 Multi-language support: detection, configuration, and language-specific utilities.
 """
 
-import re
-import json
 from pathlib import Path
 from typing import Dict, List, Optional, Any
 
@@ -167,7 +165,9 @@ def get_run_command(language: str, entry_point: str) -> List[str]:
     return [lang_cfg.run_cmd, entry_point]
 
 
-def get_package_install_command(language: str, project_dir: Path) -> Optional[List[str]]:
+def get_package_install_command(
+    language: str, project_dir: Path
+) -> Optional[List[str]]:
     """Get the command to install dependencies for a language."""
     lang_cfg = get_language_config(language)
     pm = lang_cfg.package_manager
@@ -186,7 +186,11 @@ def get_package_install_command(language: str, project_dir: Path) -> Optional[Li
     elif pm == "cargo":
         return ["cargo", "fetch"]
     elif pm == "maven":
-        return ["./mvnw", "dependency:resolve"] if (project_dir / "mvnw").exists() else ["mvn", "dependency:resolve"]
+        return (
+            ["./mvnw", "dependency:resolve"]
+            if (project_dir / "mvnw").exists()
+            else ["mvn", "dependency:resolve"]
+        )
     elif pm == "nuget":
         return ["dotnet", "restore"]
     return None
@@ -263,14 +267,14 @@ def get_file_template(language: str, file_type: str = "source") -> str:
     templates = {
         "python": {
             "source": '"""Module docstring."""\n\nfrom __future__ import annotations\n\n\ndef main() -> None:\n    pass\n\n\nif __name__ == "__main__":\n    main()\n',
-            "test": 'import pytest\n\n\ndef test_example() -> None:\n    assert True\n',
+            "test": "import pytest\n\n\ndef test_example() -> None:\n    assert True\n",
         },
         "javascript": {
-            "source": '/** Module description */\n\nfunction main() {\n  // implementation\n}\n\nmain();\n',
+            "source": "/** Module description */\n\nfunction main() {\n  // implementation\n}\n\nmain();\n",
             "test": "const { describe, it, expect } = require('@jest/globals');\n\ndescribe('example', () => {\n  it('should work', () => {\n    expect(true).toBe(true);\n  });\n});\n",
         },
         "typescript": {
-            "source": '/** Module description */\n\nfunction main(): void {\n  // implementation\n}\n\nmain();\n',
+            "source": "/** Module description */\n\nfunction main(): void {\n  // implementation\n}\n\nmain();\n",
             "test": "import { describe, it, expect } from '@jest/globals';\n\ndescribe('example', () => {\n  it('should work', () => {\n    expect(true).toBe(true);\n  });\n});\n",
         },
         "go": {
@@ -279,15 +283,15 @@ def get_file_template(language: str, file_type: str = "source") -> str:
         },
         "rust": {
             "source": 'fn main() {\n    println!("Hello, World!");\n}\n',
-            "test": '#[cfg(test)]\nmod tests {\n    #[test]\n    fn test_example() {\n        assert_eq!(true, true);\n    }\n}\n',
+            "test": "#[cfg(test)]\nmod tests {\n    #[test]\n    fn test_example() {\n        assert_eq!(true, true);\n    }\n}\n",
         },
         "java": {
             "source": 'public class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello, World!");\n    }\n}\n',
-            "test": 'import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass MainTest {\n    @Test\n    void testExample() {\n        assertTrue(true);\n    }\n}\n',
+            "test": "import org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.*;\n\nclass MainTest {\n    @Test\n    void testExample() {\n        assertTrue(true);\n    }\n}\n",
         },
         "csharp": {
             "source": 'using System;\n\nclass Program {\n    static void Main() {\n        Console.WriteLine("Hello, World!");\n    }\n}\n',
-            "test": 'using Xunit;\n\npublic class ProgramTests {\n    [Fact]\n    public void TestExample() {\n        Assert.True(true);\n    }\n}\n',
+            "test": "using Xunit;\n\npublic class ProgramTests {\n    [Fact]\n    public void TestExample() {\n        Assert.True(true);\n    }\n}\n",
         },
     }
     lang_templates = templates.get(language, templates["python"])

@@ -11,7 +11,7 @@ import threading
 from pathlib import Path
 from typing import Dict, List, Optional, Any, Tuple
 from dataclasses import dataclass, asdict, field
-from datetime import datetime, timedelta
+from datetime import datetime
 
 import config
 
@@ -21,10 +21,13 @@ logger = logging.getLogger(__name__)
 @dataclass
 class MemoryEntry:
     """A single memory entry with embedding."""
+
     id: str
     timestamp: float
     project_id: str
-    category: str  # "decision", "code_pattern", "error_fix", "architecture", "requirement"
+    category: (
+        str  # "decision", "code_pattern", "error_fix", "architecture", "requirement"
+    )
     content: str
     metadata: Dict[str, Any] = field(default_factory=dict)
     embedding: List[float] = field(default_factory=list)
@@ -71,7 +74,11 @@ class MemoryStore:
                             self.entries[entry.id] = entry
                         except json.JSONDecodeError:
                             continue
-            logger.info("Loaded %d memory entries for project %s", len(self.entries), self.project_id)
+            logger.info(
+                "Loaded %d memory entries for project %s",
+                len(self.entries),
+                self.project_id,
+            )
 
             # Cleanup old entries
             self._cleanup_old_entries()
@@ -98,8 +105,7 @@ class MemoryStore:
 
         cutoff = time.time() - (config.MEMORY_TTL_DAYS * 86400)
         to_remove = [
-            eid for eid, entry in self.entries.items()
-            if entry.timestamp < cutoff
+            eid for eid, entry in self.entries.items() if entry.timestamp < cutoff
         ]
         for eid in to_remove:
             del self.entries[eid]
@@ -109,9 +115,9 @@ class MemoryStore:
             sorted_entries = sorted(
                 self.entries.items(),
                 key=lambda x: x[1].last_accessed or x[1].timestamp,
-                reverse=True
+                reverse=True,
             )
-            self.entries = dict(sorted_entries[:config.MEMORY_MAX_ENTRIES])
+            self.entries = dict(sorted_entries[: config.MEMORY_MAX_ENTRIES])
 
         if to_remove or len(self.entries) > config.MEMORY_MAX_ENTRIES:
             self._save()
@@ -120,6 +126,7 @@ class MemoryStore:
         """Get embedding vector for text using Ollama."""
         try:
             from ollama import embeddings
+
             response = embeddings(model=config.MEMORY_EMBEDDINGS_MODEL, prompt=text)
             return response.get("embedding", [])
         except Exception as e:
@@ -142,11 +149,13 @@ class MemoryStore:
         category: str,
         content: str,
         metadata: Dict[str, Any] = None,
-        embedding: List[float] = None
+        embedding: List[float] = None,
     ) -> str:
         """Add a new memory entry."""
         with self._lock:
-            entry_id = hashlib.md5(f"{self.project_id}{category}{content}{time.time()}".encode()).hexdigest()[:16]
+            entry_id = hashlib.md5(
+                f"{self.project_id}{category}{content}{time.time()}".encode()
+            ).hexdigest()[:16]
 
             if embedding is None:
                 embedding = self._get_embedding(content)
@@ -174,7 +183,7 @@ class MemoryStore:
         query: str,
         category: str = None,
         top_k: int = 5,
-        min_similarity: float = None
+        min_similarity: float = None,
     ) -> List[Tuple[MemoryEntry, float]]:
         """Search memory by semantic similarity."""
         with self._lock:
@@ -211,7 +220,9 @@ class MemoryStore:
 
             return results[:top_k]
 
-    def _keyword_search(self, query: str, category: str, top_k: int) -> List[Tuple[MemoryEntry, float]]:
+    def _keyword_search(
+        self, query: str, category: str, top_k: int
+    ) -> List[Tuple[MemoryEntry, float]]:
         """Fallback keyword-based search."""
         query_terms = set(query.lower().split())
         results = []
@@ -244,7 +255,13 @@ class MemoryStore:
     def get_context_for_task(self, task: str, max_entries: int = 20) -> str:
         """Build a context string from relevant memories for a task."""
         # Search across key categories
-        categories = ["decision", "architecture", "code_pattern", "error_fix", "requirement"]
+        categories = [
+            "decision",
+            "architecture",
+            "code_pattern",
+            "error_fix",
+            "requirement",
+        ]
         all_results = []
 
         for cat in categories:
@@ -264,7 +281,9 @@ class MemoryStore:
 
         lines = [f"# Relevant Project Memory (Project: {self.project_id})"]
         for entry, score in unique[:max_entries]:
-            meta = f" [{entry.category}]" + (f" {entry.metadata}" if entry.metadata else "")
+            meta = f" [{entry.category}]" + (
+                f" {entry.metadata}" if entry.metadata else ""
+            )
             lines.append(f"\n## {entry.timestamp:.0f}{meta} (relevance: {score:.2f})")
             lines.append(entry.content[:1500])
 
@@ -315,58 +334,70 @@ def get_memory_store(project_id: str = None) -> MemoryStore:
     """Get or create the global memory store."""
     global _memory_store
     with _memory_store_lock:
-        if _memory_store is None or (project_id and _memory_store.project_id != project_id):
+        if _memory_store is None or (
+            project_id and _memory_store.project_id != project_id
+        ):
             _memory_store = MemoryStore(project_id)
         return _memory_store
 
 
-def remember_decision(project_id: str, decision: str, rationale: str, context: str = "") -> str:
+def remember_decision(
+    project_id: str, decision: str, rationale: str, context: str = ""
+) -> str:
     """Record a design/architecture decision."""
     store = get_memory_store(project_id)
     return store.add(
         category="decision",
         content=f"Decision: {decision}\nRationale: {rationale}\nContext: {context}",
-        metadata={"type": "decision", "decision": decision, "rationale": rationale}
+        metadata={"type": "decision", "decision": decision, "rationale": rationale},
     )
 
 
-def remember_code_pattern(project_id: str, pattern: str, language: str, description: str) -> str:
+def remember_code_pattern(
+    project_id: str, pattern: str, language: str, description: str
+) -> str:
     """Record a reusable code pattern."""
     store = get_memory_store(project_id)
     return store.add(
         category="code_pattern",
         content=f"Language: {language}\nPattern: {pattern}\nDescription: {description}",
-        metadata={"type": "code_pattern", "language": language}
+        metadata={"type": "code_pattern", "language": language},
     )
 
 
-def remember_error_fix(project_id: str, error: str, fix: str, file_path: str = "") -> str:
+def remember_error_fix(
+    project_id: str, error: str, fix: str, file_path: str = ""
+) -> str:
     """Record an error and its fix for future reference."""
     store = get_memory_store(project_id)
     return store.add(
         category="error_fix",
         content=f"Error: {error}\nFix: {fix}\nFile: {file_path}",
-        metadata={"type": "error_fix", "file": file_path}
+        metadata={"type": "error_fix", "file": file_path},
     )
 
 
-def remember_architecture(project_id: str, architecture: str, components: List[str] = None) -> str:
+def remember_architecture(
+    project_id: str, architecture: str, components: List[str] = None
+) -> str:
     """Record architecture decisions."""
     store = get_memory_store(project_id)
     return store.add(
         category="architecture",
         content=f"Architecture: {architecture}\nComponents: {components or []}",
-        metadata={"type": "architecture", "components": components or []}
+        metadata={"type": "architecture", "components": components or []},
     )
 
 
-def remember_requirement(project_id: str, requirement: str, priority: str = "medium") -> str:
+def remember_requirement(
+    project_id: str, requirement: str, priority: str = "medium"
+) -> str:
     """Record a project requirement."""
     store = get_memory_store(project_id)
     return store.add(
         category="requirement",
         content=f"Requirement: {requirement}\nPriority: {priority}",
-        metadata={"type": "requirement", "priority": priority}
+        metadata={"type": "requirement", "priority": priority},
     )
 
 

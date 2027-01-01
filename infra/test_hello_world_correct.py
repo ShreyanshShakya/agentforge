@@ -1,4 +1,3 @@
-import pytest
 import sys
 import os
 from unittest.mock import patch
@@ -11,6 +10,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 def test_prints_hello_world(capsys):
     """The script outputs 'Hello, World!' to stdout when executed."""
     import app.hello_world  # noqa: F401 — importing executes the top-level code
+
     captured = capsys.readouterr()
     assert "Hello, World!" in captured.out
 
@@ -27,6 +27,7 @@ def test_handles_exception_gracefully():
     with patch("builtins.print", side_effect=patched_print):
         # Reload so the module-level code runs again with patched print
         import app.hello_world
+
         importlib.reload(app.hello_world)
 
     # Both the try-print and the except-print must have been called

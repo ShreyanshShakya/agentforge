@@ -4,17 +4,19 @@ Multi-language file planner that generates project structures for any supported 
 """
 
 import json
-from typing import Dict, List, Any, Optional
+from typing import Dict, Any, Optional
 
 from agents.base_agent import BaseAgent
 import config
-from utils.language import detect_language, get_language_config, LANGUAGE_CONFIGS
+from utils.language import detect_language, get_language_config
 
 
 class PolyglotFilePlannerAgent(BaseAgent):
     """File planner that supports multiple programming languages."""
 
-    def __init__(self, model: Optional[str] = None, target_language: Optional[str] = None):
+    def __init__(
+        self, model: Optional[str] = None, target_language: Optional[str] = None
+    ):
         super().__init__(
             name="Polyglot File Planner",
             model=model or config.DEFAULT_PLANNER_MODEL,
@@ -136,10 +138,7 @@ class PolyglotFilePlanner:
         return self.agents[language]
 
     def plan(
-        self,
-        specification: str,
-        language: str = None,
-        project_dir: str = None
+        self, specification: str, language: str = None, project_dir: str = None
     ) -> Dict[str, Any]:
         """
         Generate a file plan for the given specification and language.
@@ -155,6 +154,7 @@ class PolyglotFilePlanner:
         # Auto-detect language if not specified
         if language is None and project_dir:
             from pathlib import Path
+
             language = detect_language(Path(project_dir))
         elif language is None:
             language = config.DEFAULT_LANGUAGE
@@ -178,7 +178,8 @@ Generate the complete file plan as JSON.
         except json.JSONDecodeError as e:
             # Try to extract JSON from markdown
             import re
-            match = re.search(r'\{.*\}', raw_output, re.DOTALL)
+
+            match = re.search(r"\{.*\}", raw_output, re.DOTALL)
             if match:
                 try:
                     parsed = json.loads(match.group())
@@ -187,7 +188,9 @@ Generate the complete file plan as JSON.
                     pass
             raise ValueError(f"Failed to parse file plan JSON: {e}")
 
-    def _validate_and_enhance(self, plan: Dict[str, Any], language: str) -> Dict[str, Any]:
+    def _validate_and_enhance(
+        self, plan: Dict[str, Any], language: str
+    ) -> Dict[str, Any]:
         """Validate plan and add defaults."""
         lang_cfg = get_language_config(language)
 
@@ -201,20 +204,24 @@ Generate the complete file plan as JSON.
         for f in plan["files"]:
             if isinstance(f, str):
                 # Simple path string
-                enhanced_files.append({
-                    "path": f,
-                    "description": f"File: {f}",
-                    "depends_on": [],
-                    "language": language,
-                    "file_type": self._infer_file_type(f, language),
-                })
+                enhanced_files.append(
+                    {
+                        "path": f,
+                        "description": f"File: {f}",
+                        "depends_on": [],
+                        "language": language,
+                        "file_type": self._infer_file_type(f, language),
+                    }
+                )
             elif isinstance(f, dict):
                 enhanced = {
                     "path": f.get("path", ""),
                     "description": f.get("description", ""),
                     "depends_on": f.get("depends_on", []),
                     "language": f.get("language", language),
-                    "file_type": f.get("file_type", self._infer_file_type(f.get("path", ""), language)),
+                    "file_type": f.get(
+                        "file_type", self._infer_file_type(f.get("path", ""), language)
+                    ),
                 }
                 enhanced_files.append(enhanced)
 
@@ -267,13 +274,15 @@ Generate the complete file plan as JSON.
                 # Skip glob patterns, they'll be created by package init
                 continue
             if cf not in existing_paths:
-                plan["files"].append({
-                    "path": cf,
-                    "description": f"{language.upper()} configuration file",
-                    "depends_on": [],
-                    "language": language,
-                    "file_type": "config",
-                })
+                plan["files"].append(
+                    {
+                        "path": cf,
+                        "description": f"{language.upper()} configuration file",
+                        "depends_on": [],
+                        "language": language,
+                        "file_type": "config",
+                    }
+                )
 
     def _ensure_test_files(self, plan: Dict[str, Any], language: str, lang_cfg):
         """Ensure test files exist for source files."""
@@ -285,33 +294,42 @@ Generate the complete file plan as JSON.
             test_path = self._get_test_path(sf["path"], test_name, language)
 
             if test_path not in existing_paths:
-                plan["files"].append({
-                    "path": test_path,
-                    "description": f"Tests for {sf['path']}",
-                    "depends_on": [sf["path"]],
-                    "language": language,
-                    "file_type": "test",
-                })
+                plan["files"].append(
+                    {
+                        "path": test_path,
+                        "description": f"Tests for {sf['path']}",
+                        "depends_on": [sf["path"]],
+                        "language": language,
+                        "file_type": "test",
+                    }
+                )
 
     def _get_test_path(self, source_path: str, test_name: str, language: str) -> str:
         """Determine test file path based on language conventions."""
         from pathlib import Path
 
         source = Path(source_path)
-        lang_cfg = get_language_config(language)
 
         if language == "python":
-            return f"tests/{source.parent.name}/{test_name}" if source.parent.name != "." else f"tests/{test_name}"
+            return (
+                f"tests/{source.parent.name}/{test_name}"
+                if source.parent.name != "."
+                else f"tests/{test_name}"
+            )
         elif language in ("javascript", "typescript"):
             return f"tests/{test_name}"
         elif language == "go":
             return str(source.parent / test_name)
         elif language == "rust":
             if "src/" in source_path:
-                return source_path.replace("src/", "tests/").replace(source.name, test_name)
+                return source_path.replace("src/", "tests/").replace(
+                    source.name, test_name
+                )
             return f"tests/{test_name}"
         elif language == "java":
-            return source_path.replace("src/main/", "src/test/").replace(source.name, test_name)
+            return source_path.replace("src/main/", "src/test/").replace(
+                source.name, test_name
+            )
         elif language == "csharp":
             return f"tests/{test_name}"
 
@@ -320,10 +338,7 @@ Generate the complete file plan as JSON.
 
 # Convenience function
 def create_polyglot_file_plan(
-    specification: str,
-    language: str = None,
-    model: str = None,
-    project_dir: str = None
+    specification: str, language: str = None, model: str = None, project_dir: str = None
 ) -> Dict[str, Any]:
     """Create a polyglot file plan."""
     planner = PolyglotFilePlanner(model)

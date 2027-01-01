@@ -1,4 +1,5 @@
 """AST-based guards for benchmark-generated pytest suites."""
+
 import ast
 import json
 import subprocess
@@ -23,9 +24,12 @@ def public_source_symbols(source: str) -> set[str]:
         tree = ast.parse(source)
     except SyntaxError:
         return set()
-    return {n.name for n in tree.body
-            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
-            and not n.name.startswith("_")}
+    return {
+        n.name
+        for n in tree.body
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+        and not n.name.startswith("_")
+    }
 
 
 def invalid_source_imports(code: str, path: str, source: str) -> list[str]:
@@ -42,8 +46,13 @@ def invalid_source_imports(code: str, path: str, source: str) -> list[str]:
                 errors.append(f"relative import at line {node.lineno}")
             elif node.module == module:
                 errors.extend(
-                    [f"{module} import *"] if any(a.name == "*" for a in node.names)
-                    else [f"{module}.{a.name}" for a in node.names if a.name not in allowed]
+                    [f"{module} import *"]
+                    if any(a.name == "*" for a in node.names)
+                    else [
+                        f"{module}.{a.name}"
+                        for a in node.names
+                        if a.name not in allowed
+                    ]
                 )
     return sorted(set(errors))
 
@@ -56,12 +65,19 @@ def invalid_api_redefinitions(code: str, source: str) -> list[str]:
     public = public_source_symbols(source)
     errors = []
     for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.name in public:
+        if (
+            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+            and node.name in public
+        ):
             errors.append(node.name)
         elif isinstance(node, (ast.Assign, ast.AnnAssign)):
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            errors.extend(n.id for t in targets for n in ast.walk(t)
-                          if isinstance(n, ast.Name) and n.id in public)
+            errors.extend(
+                n.id
+                for t in targets
+                for n in ast.walk(t)
+                if isinstance(n, ast.Name) and n.id in public
+            )
     return sorted(set(errors))
 
 
@@ -70,8 +86,20 @@ def invalid_parametrize_contract(code: str, benchmark_mode: bool = False) -> lis
         tree = ast.parse(code)
     except SyntaxError:
         return []
-    standard = {"capsys", "capfd", "caplog", "monkeypatch", "tmp_path", "tmp_path_factory",
-                "tmpdir", "tmpdir_factory", "request", "pytestconfig", "recwarn"}
+    standard = {
+        "capsys",
+        "capfd",
+        "caplog",
+        "monkeypatch",
+        "tmp_path",
+        "tmp_path_factory",
+        "tmpdir",
+        "tmpdir_factory",
+        "request",
+        "pytestconfig",
+        "recwarn",
+    }
+
     def is_local_fixture(decorator):
         target = decorator.func if isinstance(decorator, ast.Call) else decorator
         return (
@@ -82,22 +110,35 @@ def invalid_parametrize_contract(code: str, benchmark_mode: bool = False) -> lis
         )
 
     fixtures = {
-        n.name for n in tree.body
+        n.name
+        for n in tree.body
         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
         and any(is_local_fixture(d) for d in n.decorator_list)
     }
     errors = []
     for fn in tree.body:
-        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) or not fn.name.startswith("test"):
+        if not isinstance(
+            fn, (ast.FunctionDef, ast.AsyncFunctionDef)
+        ) or not fn.name.startswith("test"):
             continue
-        args = {a.arg for a in list(fn.args.posonlyargs) + list(fn.args.args) + list(fn.args.kwonlyargs)}
+        args = {
+            a.arg
+            for a in list(fn.args.posonlyargs)
+            + list(fn.args.args)
+            + list(fn.args.kwonlyargs)
+        }
         params = set()
         for dec in fn.decorator_list:
-            if not (isinstance(dec, ast.Call) and isinstance(dec.func, ast.Attribute)
-                    and isinstance(dec.func.value, ast.Attribute)
-                    and isinstance(dec.func.value.value, ast.Name)
-                    and dec.func.value.value.id == "pytest" and dec.func.value.attr == "mark"
-                    and dec.func.attr == "parametrize" and dec.args):
+            if not (
+                isinstance(dec, ast.Call)
+                and isinstance(dec.func, ast.Attribute)
+                and isinstance(dec.func.value, ast.Attribute)
+                and isinstance(dec.func.value.value, ast.Name)
+                and dec.func.value.value.id == "pytest"
+                and dec.func.value.attr == "mark"
+                and dec.func.attr == "parametrize"
+                and dec.args
+            ):
                 continue
             try:
                 raw = ast.literal_eval(dec.args[0])
@@ -111,17 +152,23 @@ def invalid_parametrize_contract(code: str, benchmark_mode: bool = False) -> lis
             else:
                 errors.append(f"{fn.name}: invalid parametrize names")
                 continue
-            if not names or any(not isinstance(x, str) or not x.isidentifier() for x in names):
+            if not names or any(
+                not isinstance(x, str) or not x.isidentifier() for x in names
+            ):
                 errors.append(f"{fn.name}: invalid parametrize names")
                 continue
             missing = sorted(set(names) - args)
             if missing:
-                errors.append(f"{fn.name}: parametrize names missing from signature: {', '.join(missing)}")
+                errors.append(
+                    f"{fn.name}: parametrize names missing from signature: {', '.join(missing)}"
+                )
             params.update(names)
         if benchmark_mode:
             missing = sorted(args - params - standard - fixtures)
             if missing:
-                errors.append(f"{fn.name}: unavailable benchmark fixtures: {', '.join(missing)}")
+                errors.append(
+                    f"{fn.name}: unavailable benchmark fixtures: {', '.join(missing)}"
+                )
     return errors
 
 
@@ -132,7 +179,8 @@ def oracle_correct_literal_expectations(code: str, oracle_code: str) -> str:
     except SyntaxError:
         return code
     functions = {
-        n.name for n in oracle_tree.body
+        n.name
+        for n in oracle_tree.body
         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
         and n.name in public_source_symbols(oracle_code)
     }
@@ -155,26 +203,48 @@ def oracle_correct_literal_expectations(code: str, oracle_code: str) -> str:
     edits = []
 
     def call_oracle(call, environment):
-        if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Name) or call.func.id not in functions:
+        if (
+            not isinstance(call, ast.Call)
+            or not isinstance(call.func, ast.Name)
+            or call.func.id not in functions
+        ):
             return None, False
         try:
+
             def resolve(node):
                 if isinstance(node, ast.Name) and node.id in environment:
                     return environment[node.id]
                 return ast.literal_eval(node)
+
             args = [resolve(arg) for arg in call.args]
             kwargs = {kw.arg: resolve(kw.value) for kw in call.keywords if kw.arg}
             if len(kwargs) != len(call.keywords):
                 return None, False
-            payload = json.dumps({"source": oracle_code, "name": call.func.id, "args": args, "kwargs": kwargs})
+            payload = json.dumps(
+                {
+                    "source": oracle_code,
+                    "name": call.func.id,
+                    "args": args,
+                    "kwargs": kwargs,
+                }
+            )
             result = subprocess.run(
-                ["python", "-c", runner], input=payload, capture_output=True,
-                text=True, timeout=min(config.SUBPROCESS_TIMEOUT, 10)
+                ["python", "-c", runner],
+                input=payload,
+                capture_output=True,
+                text=True,
+                timeout=min(config.SUBPROCESS_TIMEOUT, 10),
             )
             if result.returncode:
                 return None, False
             return json.loads(result.stdout), True
-        except (ValueError, TypeError, OSError, subprocess.TimeoutExpired, json.JSONDecodeError):
+        except (
+            ValueError,
+            TypeError,
+            OSError,
+            subprocess.TimeoutExpired,
+            json.JSONDecodeError,
+        ):
             return None, False
 
     def add_edit(node, value):
@@ -184,7 +254,9 @@ def oracle_correct_literal_expectations(code: str, oracle_code: str) -> str:
 
     # Direct assertions with literal expected values.
     for assertion in ast.walk(tree):
-        if not isinstance(assertion, ast.Assert) or not isinstance(assertion.test, ast.Compare):
+        if not isinstance(assertion, ast.Assert) or not isinstance(
+            assertion.test, ast.Compare
+        ):
             continue
         cmp = assertion.test
         if len(cmp.ops) != 1 or not isinstance(cmp.ops[0], ast.Eq):
@@ -218,29 +290,48 @@ def oracle_correct_literal_expectations(code: str, oracle_code: str) -> str:
             try:
                 raw_names = ast.literal_eval(decorator.args[0])
                 rows_node = decorator.args[1]
-                rows = rows_node.elts if isinstance(rows_node, (ast.List, ast.Tuple)) else []
-                names = [x.strip() for x in raw_names.split(",")] if isinstance(raw_names, str) else list(raw_names)
+                rows = (
+                    rows_node.elts
+                    if isinstance(rows_node, (ast.List, ast.Tuple))
+                    else []
+                )
+                names = (
+                    [x.strip() for x in raw_names.split(",")]
+                    if isinstance(raw_names, str)
+                    else list(raw_names)
+                )
                 if not names or any(not isinstance(x, str) for x in names):
                     continue
             except (ValueError, TypeError):
                 continue
             expected_assertions = []
             for statement in ast.walk(test_fn):
-                if not isinstance(statement, ast.Assert) or not isinstance(statement.test, ast.Compare):
+                if not isinstance(statement, ast.Assert) or not isinstance(
+                    statement.test, ast.Compare
+                ):
                     continue
                 cmp = statement.test
-                if len(cmp.ops) == 1 and isinstance(cmp.ops[0], ast.Eq) and isinstance(cmp.comparators[0], ast.Name):
+                if (
+                    len(cmp.ops) == 1
+                    and isinstance(cmp.ops[0], ast.Eq)
+                    and isinstance(cmp.comparators[0], ast.Name)
+                ):
                     expected_assertions.append((cmp.left, cmp.comparators[0]))
             for call, expected_name in expected_assertions:
                 if expected_name.id not in names:
                     continue
                 expected_index = names.index(expected_name.id)
                 for row in rows:
-                    values = row.elts if isinstance(row, (ast.Tuple, ast.List)) else [row]
+                    values = (
+                        row.elts if isinstance(row, (ast.Tuple, ast.List)) else [row]
+                    )
                     if len(values) != len(names):
                         continue
                     try:
-                        environment = {name: ast.literal_eval(value) for name, value in zip(names, values)}
+                        environment = {
+                            name: ast.literal_eval(value)
+                            for name, value in zip(names, values)
+                        }
                         old_value = environment[expected_name.id]
                     except (ValueError, TypeError, KeyError):
                         continue

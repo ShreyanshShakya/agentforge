@@ -4,19 +4,24 @@ Central Memory Server for Team Memory Sharing
 FastAPI-based server with WebSocket support for real-time sync
 """
 
-import asyncio
 import json
 import logging
 import hashlib
 import time
 import threading
-from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Any, Set
 from dataclasses import dataclass, asdict, field
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Depends, Request, Header
+from fastapi import (
+    FastAPI,
+    WebSocket,
+    WebSocketDisconnect,
+    HTTPException,
+    Depends,
+    Header,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -26,6 +31,7 @@ logger = logging.getLogger(__name__)
 
 class Settings(BaseSettings):
     """Server settings"""
+
     host: str = "0.0.0.0"
     port: int = 8081
     data_dir: str = "./memory_data"
@@ -38,7 +44,9 @@ class Settings(BaseSettings):
 
     def model_post_init(self, __context: Any) -> None:
         if not self.secret_key or self.secret_key == "change-me-in-production":
-            raise ValueError("SECRET_KEY must be set to a non-default value via environment or .env")
+            raise ValueError(
+                "SECRET_KEY must be set to a non-default value via environment or .env"
+            )
 
 
 settings = Settings()
@@ -50,7 +58,7 @@ def verify_auth(authorization: Optional[str] = None) -> bool:
         return True
     if not authorization or not authorization.startswith("Bearer "):
         return False
-    token = authorization[len("Bearer "):]
+    token = authorization[len("Bearer ") :]
     return token == settings.secret_key
 
 
@@ -69,6 +77,7 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 @dataclass
 class MemoryEntry:
     """A memory entry with vector embedding"""
+
     id: str
     project_id: str
     category: str
@@ -91,6 +100,7 @@ class MemoryEntry:
 @dataclass
 class ProjectMemory:
     """Memory store for a single project"""
+
     project_id: str
     entries: Dict[str, MemoryEntry] = field(default_factory=dict)
     subscribers: Set[WebSocket] = field(default_factory=set)
@@ -190,8 +200,14 @@ class MemoryServer:
             self._save_project(project_id)
         return True
 
-    def search(self, project_id: str, query: str, category: str = None,
-               top_k: int = 10, min_similarity: float = 0.75) -> List[tuple]:
+    def search(
+        self,
+        project_id: str,
+        query: str,
+        category: str = None,
+        top_k: int = 10,
+        min_similarity: float = 0.75,
+    ) -> List[tuple]:
         """Search entries by semantic similarity (fallback to keyword)"""
         project = self.projects.get(project_id)
         if not project or not project.entries:
@@ -215,8 +231,9 @@ class MemoryServer:
         # Fallback to keyword search
         return self._keyword_search(project, query, category, top_k)
 
-    def _keyword_search(self, project: ProjectMemory, query: str,
-                        category: str, top_k: int) -> List[tuple]:
+    def _keyword_search(
+        self, project: ProjectMemory, query: str, category: str, top_k: int
+    ) -> List[tuple]:
         """Keyword-based search fallback"""
         query_terms = set(query.lower().split())
         results = []
@@ -236,11 +253,12 @@ class MemoryServer:
         try:
             import httpx
             import os
+
             ollama_host = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
             response = httpx.post(
                 f"{ollama_host}/api/embeddings",
                 json={"model": "nomic-embed-text", "prompt": text},
-                timeout=30
+                timeout=30,
             )
             if response.status_code == 200:
                 return response.json().get("embedding")
@@ -259,8 +277,9 @@ class MemoryServer:
             return 0.0
         return dot / (norm_a * norm_b)
 
-    def list_entries(self, project_id: str, category: str = None,
-                     limit: int = 100, offset: int = 0) -> List[MemoryEntry]:
+    def list_entries(
+        self, project_id: str, category: str = None, limit: int = 100, offset: int = 0
+    ) -> List[MemoryEntry]:
         """List entries with pagination"""
         project = self.projects.get(project_id)
         if not project:
@@ -270,7 +289,7 @@ class MemoryServer:
         if category:
             entries = [e for e in entries if e.category == category]
         entries.sort(key=lambda e: e.updated_at, reverse=True)
-        return entries[offset:offset + limit]
+        return entries[offset : offset + limit]
 
     def get_stats(self, project_id: str) -> Dict[str, Any]:
         """Get project statistics"""
@@ -287,7 +306,7 @@ class MemoryServer:
             "entries": len(project.entries),
             "categories": cats,
             "version": project.version,
-            "last_sync": project.last_sync
+            "last_sync": project.last_sync,
         }
 
     async def subscribe(self, project_id: str, websocket: WebSocket):
@@ -370,11 +389,7 @@ async def lifespan(app: FastAPI):
     logger.info("Memory Server shutting down")
 
 
-app = FastAPI(
-    title="AgentForge Memory Server",
-    version="1.1.0",
-    lifespan=lifespan
-)
+app = FastAPI(title="AgentForge Memory Server", version="1.1.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -392,18 +407,24 @@ async def health():
 
 
 @app.get("/api/projects")
-async def list_projects(authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
+async def list_projects(
+    authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)
+):
     return {
         "projects": [
-            memory_server.get_stats(pid)
-            for pid in memory_server.projects.keys()
+            memory_server.get_stats(pid) for pid in memory_server.projects.keys()
         ]
     }
 
 
 @app.post("/api/projects/{project_id}/entries")
-async def create_entry(project_id: str, entry_data: EntryCreate, authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
-    project = memory_server.get_or_create_project(project_id)
+async def create_entry(
+    project_id: str,
+    entry_data: EntryCreate,
+    authorization: Optional[str] = Header(None),
+    _: bool = Depends(require_auth),
+):
+    memory_server.get_or_create_project(project_id)
 
     entry_id = hashlib.sha256(
         f"{project_id}{entry_data.category}{entry_data.content}{time.time()}".encode()
@@ -415,7 +436,7 @@ async def create_entry(project_id: str, entry_data: EntryCreate, authorization: 
         category=entry_data.category,
         content=entry_data.content,
         metadata=entry_data.metadata,
-        author=entry_data.author
+        author=entry_data.author,
     )
 
     # Get embedding
@@ -424,28 +445,34 @@ async def create_entry(project_id: str, entry_data: EntryCreate, authorization: 
     saved = memory_server.add_entry(project_id, entry)
 
     # Broadcast to subscribers
-    await memory_server.broadcast_to_project(project_id, {
-        "type": "entry_created",
-        "project_id": project_id,
-        "entry": saved.to_dict()
-    })
+    await memory_server.broadcast_to_project(
+        project_id,
+        {"type": "entry_created", "project_id": project_id, "entry": saved.to_dict()},
+    )
 
     return saved.to_dict()
 
 
 @app.get("/api/projects/{project_id}/entries")
-async def list_entries(project_id: str, category: str = None,
-                       limit: int = 100, offset: int = 0,
-                       authorization: Optional[str] = Header(None),
-                       _: bool = Depends(require_auth)):
+async def list_entries(
+    project_id: str,
+    category: str = None,
+    limit: int = 100,
+    offset: int = 0,
+    authorization: Optional[str] = Header(None),
+    _: bool = Depends(require_auth),
+):
     entries = memory_server.list_entries(project_id, category, limit, offset)
     return {"entries": [e.to_dict() for e in entries]}
 
 
 @app.get("/api/projects/{project_id}/entries/{entry_id}")
-async def get_entry(project_id: str, entry_id: str,
-                    authorization: Optional[str] = Header(None),
-                    _: bool = Depends(require_auth)):
+async def get_entry(
+    project_id: str,
+    entry_id: str,
+    authorization: Optional[str] = Header(None),
+    _: bool = Depends(require_auth),
+):
     entry = memory_server.get_entry(project_id, entry_id)
     if not entry:
         raise HTTPException(status_code=404, detail="Entry not found")
@@ -453,9 +480,13 @@ async def get_entry(project_id: str, entry_id: str,
 
 
 @app.patch("/api/projects/{project_id}/entries/{entry_id}")
-async def update_entry(project_id: str, entry_id: str, update: EntryUpdate,
-                       authorization: Optional[str] = Header(None),
-                       _: bool = Depends(require_auth)):
+async def update_entry(
+    project_id: str,
+    entry_id: str,
+    update: EntryUpdate,
+    authorization: Optional[str] = Header(None),
+    _: bool = Depends(require_auth),
+):
     project = memory_server.projects.get(project_id)
     if not project or entry_id not in project.entries:
         raise HTTPException(status_code=404, detail="Entry not found")
@@ -474,59 +505,70 @@ async def update_entry(project_id: str, entry_id: str, update: EntryUpdate,
     project.version += 1
     memory_server._save_project(project_id)
 
-    await memory_server.broadcast_to_project(project_id, {
-        "type": "entry_updated",
-        "project_id": project_id,
-        "entry": entry.to_dict()
-    })
+    await memory_server.broadcast_to_project(
+        project_id,
+        {"type": "entry_updated", "project_id": project_id, "entry": entry.to_dict()},
+    )
 
     return entry.to_dict()
 
 
 @app.delete("/api/projects/{project_id}/entries/{entry_id}")
-async def delete_entry(project_id: str, entry_id: str,
-                       authorization: Optional[str] = Header(None),
-                       _: bool = Depends(require_auth)):
+async def delete_entry(
+    project_id: str,
+    entry_id: str,
+    authorization: Optional[str] = Header(None),
+    _: bool = Depends(require_auth),
+):
     success = memory_server.delete_entry(project_id, entry_id)
     if not success:
         raise HTTPException(status_code=404, detail="Entry not found")
 
-    await memory_server.broadcast_to_project(project_id, {
-        "type": "entry_deleted",
-        "project_id": project_id,
-        "entry_id": entry_id
-    })
+    await memory_server.broadcast_to_project(
+        project_id,
+        {"type": "entry_deleted", "project_id": project_id, "entry_id": entry_id},
+    )
 
     return {"success": True}
 
 
 @app.post("/api/projects/{project_id}/search")
-async def search_entries(project_id: str, request: SearchRequest,
-                         authorization: Optional[str] = Header(None),
-                         _: bool = Depends(require_auth)):
+async def search_entries(
+    project_id: str,
+    request: SearchRequest,
+    authorization: Optional[str] = Header(None),
+    _: bool = Depends(require_auth),
+):
     results = memory_server.search(
-        project_id, request.query, request.category,
-        request.top_k, request.min_similarity
+        project_id,
+        request.query,
+        request.category,
+        request.top_k,
+        request.min_similarity,
     )
     return {
         "results": [
-            {"entry": entry.to_dict(), "score": score}
-            for entry, score in results
+            {"entry": entry.to_dict(), "score": score} for entry, score in results
         ]
     }
 
 
 @app.get("/api/projects/{project_id}/stats")
-async def get_project_stats(project_id: str,
-                            authorization: Optional[str] = Header(None),
-                            _: bool = Depends(require_auth)):
+async def get_project_stats(
+    project_id: str,
+    authorization: Optional[str] = Header(None),
+    _: bool = Depends(require_auth),
+):
     return memory_server.get_stats(project_id)
 
 
 @app.post("/api/projects/{project_id}/sync")
-async def sync_project(project_id: str, request: SyncRequest,
-                       authorization: Optional[str] = Header(None),
-                       _: bool = Depends(require_auth)):
+async def sync_project(
+    project_id: str,
+    request: SyncRequest,
+    authorization: Optional[str] = Header(None),
+    _: bool = Depends(require_auth),
+):
     """Sync entries from a client (for offline-first clients)"""
     project = memory_server.get_or_create_project(project_id)
     synced = 0
@@ -541,11 +583,13 @@ async def sync_project(project_id: str, request: SyncRequest,
         if existing:
             # Check version for conflicts
             if entry_data.get("version", 0) < existing.version:
-                conflicts.append({
-                    "entry_id": entry_id,
-                    "server_version": existing.version,
-                    "client_version": entry_data.get("version", 0)
-                })
+                conflicts.append(
+                    {
+                        "entry_id": entry_id,
+                        "server_version": existing.version,
+                        "client_version": entry_data.get("version", 0),
+                    }
+                )
                 continue
 
         entry = MemoryEntry.from_dict(entry_data)
@@ -556,24 +600,28 @@ async def sync_project(project_id: str, request: SyncRequest,
     project.version += synced
     memory_server._save_project(project_id)
 
-    await memory_server.broadcast_to_project(project_id, {
-        "type": "sync_completed",
-        "project_id": project_id,
-        "synced": synced,
-        "conflicts": conflicts
-    })
+    await memory_server.broadcast_to_project(
+        project_id,
+        {
+            "type": "sync_completed",
+            "project_id": project_id,
+            "synced": synced,
+            "conflicts": conflicts,
+        },
+    )
 
     return {"synced": synced, "conflicts": conflicts}
 
 
 # WebSocket endpoint
 @app.websocket("/ws/{project_id}")
-async def websocket_endpoint(websocket: WebSocket, project_id: str,
-                             authorization: Optional[str] = None):
+async def websocket_endpoint(
+    websocket: WebSocket, project_id: str, authorization: Optional[str] = None
+):
     if settings.enable_auth:
         token = None
         if authorization and authorization.startswith("Bearer "):
-            token = authorization[len("Bearer "):]
+            token = authorization[len("Bearer ") :]
         elif websocket.query_params.get("token"):
             token = websocket.query_params.get("token")
         if not token or token != settings.secret_key:
@@ -584,11 +632,15 @@ async def websocket_endpoint(websocket: WebSocket, project_id: str,
 
     try:
         # Send initial sync
-        await websocket.send_json({
-            "type": "connected",
-            "project_id": project_id,
-            "version": memory_server.projects.get(project_id, ProjectMemory(project_id)).version
-        })
+        await websocket.send_json(
+            {
+                "type": "connected",
+                "project_id": project_id,
+                "version": memory_server.projects.get(
+                    project_id, ProjectMemory(project_id)
+                ).version,
+            }
+        )
 
         while True:
             data = await websocket.receive_text()
@@ -615,7 +667,7 @@ async def handle_ws_message(websocket: WebSocket, project_id: str, msg: dict):
     elif msg_type == "create_entry":
         entry_data = EntryCreate(**msg.get("data", {}))
         # Reuse the create_entry logic
-        project = memory_server.get_or_create_project(project_id)
+        memory_server.get_or_create_project(project_id)
         entry_id = hashlib.sha256(
             f"{project_id}{entry_data.category}{entry_data.content}{time.time()}".encode()
         ).hexdigest()[:16]
@@ -626,33 +678,41 @@ async def handle_ws_message(websocket: WebSocket, project_id: str, msg: dict):
             category=entry_data.category,
             content=entry_data.content,
             metadata=entry_data.metadata,
-            author=entry_data.author
+            author=entry_data.author,
         )
         entry.embedding = memory_server._get_embedding(entry_data.content) or []
         saved = memory_server.add_entry(project_id, entry)
 
-        await websocket.send_json({
-            "type": "entry_created",
-            "project_id": project_id,
-            "entry": saved.to_dict()
-        })
+        await websocket.send_json(
+            {
+                "type": "entry_created",
+                "project_id": project_id,
+                "entry": saved.to_dict(),
+            }
+        )
 
     elif msg_type == "search":
         request = SearchRequest(**msg.get("data", {}))
         results = memory_server.search(
-            project_id, request.query, request.category,
-            request.top_k, request.min_similarity
+            project_id,
+            request.query,
+            request.category,
+            request.top_k,
+            request.min_similarity,
         )
-        await websocket.send_json({
-            "type": "search_results",
-            "request_id": msg.get("request_id"),
-            "results": [
-                {"entry": entry.to_dict(), "score": score}
-                for entry, score in results
-            ]
-        })
+        await websocket.send_json(
+            {
+                "type": "search_results",
+                "request_id": msg.get("request_id"),
+                "results": [
+                    {"entry": entry.to_dict(), "score": score}
+                    for entry, score in results
+                ],
+            }
+        )
 
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run(app, host=settings.host, port=settings.port)
