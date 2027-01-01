@@ -16,3 +16,6 @@ project.tar.gz
 # Repo-specific agent instructions (local only)
 AGENTS.md
 
+# Coverage reports
+.coverage
+

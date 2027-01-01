@@ -72,7 +72,12 @@ class GitIntegration:
         cwd = cwd or self.project_dir
         env = os.environ.copy()
         if self.git_config.ssh_key_path:
-            env["GIT_SSH_COMMAND"] = f"ssh -i {self.git_config.ssh_key_path}"
+            ssh_key_path = Path(self.git_config.ssh_key_path)
+            if not ssh_key_path.is_file():
+                raise ValueError(f"SSH key not found: {ssh_key_path}")
+            if "/" in ssh_key_path.name or "\\" in ssh_key_path.name or " " in ssh_key_path.name:
+                raise ValueError(f"Invalid SSH key path (must be a simple filename): {ssh_key_path}")
+            env["GIT_SSH_COMMAND"] = f"ssh -i {ssh_key_path}"
 
         try:
             result = subprocess.run(
