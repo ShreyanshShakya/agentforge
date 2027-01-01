@@ -75,8 +75,11 @@ class GitIntegration:
             ssh_key_path = Path(self.git_config.ssh_key_path)
             if not ssh_key_path.is_file():
                 raise ValueError(f"SSH key not found: {ssh_key_path}")
+            full_path = str(ssh_key_path)
             if "/" in ssh_key_path.name or "\\" in ssh_key_path.name or " " in ssh_key_path.name:
                 raise ValueError(f"Invalid SSH key path (must be a simple filename): {ssh_key_path}")
+            if any(c in full_path for c in "\"'$`|&;<>()[]{}"):
+                raise ValueError(f"Invalid SSH key path (contains shell metacharacters): {ssh_key_path}")
             env["GIT_SSH_COMMAND"] = f"ssh -i {ssh_key_path}"
 
         try:

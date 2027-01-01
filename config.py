@@ -3,6 +3,7 @@ AgentForge Configuration
 All tuneable settings live here. Override via CLI args or environment variables.
 """
 
+import os
 from pathlib import Path
 
 # ─── Paths ────────────────────────────────────────────────────────────────────
@@ -41,6 +42,9 @@ AVAILABLE_MODELS = [
 
 DEFAULT_PLANNER_MODEL = "qwen2.5:3b"
 DEFAULT_CODER_MODEL = "qwen2.5-coder:7b"
+
+# ─── Security ─────────────────────────────────────────────────────────────────
+SECRET_KEY = os.environ.get("AGENTFORGE_SECRET_KEY", "change-me-in-production")
 
 # ─── Agent num_predict Defaults ───────────────────────────────────────────────
 

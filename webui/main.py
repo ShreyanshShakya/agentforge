@@ -33,17 +33,8 @@ logger = logging.getLogger(__name__)
 
 
 def verify_auth(authorization: Optional[str] = None) -> bool:
-    """Verify Bearer token authentication against memory server secret key."""
-    try:
-        import config as agentforge_config
-
-        secret_key = (
-            getattr(agentforge_config.settings, "secret_key", None)
-            if hasattr(agentforge_config, "settings")
-            else None
-        )
-    except Exception:
-        secret_key = None
+    """Verify Bearer token authentication against secret key."""
+    secret_key = config.SECRET_KEY
     if not secret_key or secret_key == "change-me-in-production":
         return False
     if not authorization or not authorization.startswith("Bearer "):
@@ -207,7 +198,11 @@ async def index(request: Request):
 
 
 @app.get("/api/status")
-async def get_status(authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
+async def get_status(
+    authorization: Optional[str] = Header(None),
+    _auth: bool = Depends(require_auth),
+    _rl: bool = Depends(rate_limit_dependency),
+):
     if not manager.agent:
         return {"running": False, "message": "No agent running"}
     return manager.agent.get_status()
@@ -381,7 +376,11 @@ async def add_goal(
 
 
 @app.get("/api/agent/goals")
-async def list_goals(authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
+async def list_goals(
+    authorization: Optional[str] = Header(None),
+    _auth: bool = Depends(require_auth),
+    _rl: bool = Depends(rate_limit_dependency),
+):
     if not manager.agent:
         return {"goals": []}
     return {
@@ -401,7 +400,11 @@ async def list_goals(authorization: Optional[str] = Header(None), _: bool = Depe
 
 
 @app.get("/api/agent/tasks")
-async def list_tasks(authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
+async def list_tasks(
+    authorization: Optional[str] = Header(None),
+    _auth: bool = Depends(require_auth),
+    _rl: bool = Depends(rate_limit_dependency),
+):
     if not manager.agent:
         return {"tasks": []}
     return {
@@ -423,7 +426,9 @@ async def list_tasks(authorization: Optional[str] = Header(None), _: bool = Depe
 
 @app.get("/api/project/files")
 async def list_project_files(
-    authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)
+    authorization: Optional[str] = Header(None),
+    _auth: bool = Depends(require_auth),
+    _rl: bool = Depends(rate_limit_dependency),
 ):
     """List generated project files"""
     project_dir = config.PROJECT_DIR
@@ -445,7 +450,12 @@ async def list_project_files(
 
 
 @app.get("/api/project/file/{path:path}")
-async def get_file(path: str):
+async def get_file(
+    path: str,
+    authorization: Optional[str] = Header(None),
+    _auth: bool = Depends(require_auth),
+    _rl: bool = Depends(rate_limit_dependency),
+):
     """Get file content"""
     project_dir = config.PROJECT_DIR
     file_path = project_dir / path
@@ -468,7 +478,8 @@ async def get_file(path: str):
 async def memory_stats(
     project_id: str = "default",
     authorization: Optional[str] = Header(None),
-    _: bool = Depends(require_auth),
+    _auth: bool = Depends(require_auth),
+    _rl: bool = Depends(rate_limit_dependency),
 ):
     store = get_memory_store(project_id)
     return store.stats()
@@ -478,7 +489,8 @@ async def memory_stats(
 async def memory_search(
     request: MemoryQueryRequest,
     authorization: Optional[str] = Header(None),
-    _: bool = Depends(require_auth),
+    _auth: bool = Depends(require_auth),
+    _rl: bool = Depends(rate_limit_dependency),
 ):
     from utils.memory import recall_relevant
 
@@ -492,7 +504,8 @@ async def memory_entries(
     category: str = None,
     limit: int = 50,
     authorization: Optional[str] = Header(None),
-    _: bool = Depends(require_auth),
+    _auth: bool = Depends(require_auth),
+    _rl: bool = Depends(rate_limit_dependency),
 ):
     store = get_memory_store(project_id)
     entries = store.get_recent(category, limit) if category else store.get_recent(limit=limit)
