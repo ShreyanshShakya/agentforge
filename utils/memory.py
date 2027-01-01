@@ -55,7 +55,7 @@ class MemoryStore:
         self._load()
 
     def _generate_project_id(self) -> str:
-        return hashlib.md5(str(time.time()).encode()).hexdigest()[:12]
+        return hashlib.sha256(str(time.time()).encode()).hexdigest()[:12]
 
     def _load(self):
         """Load memory entries from disk."""
@@ -149,7 +149,7 @@ class MemoryStore:
     ) -> str:
         """Add a new memory entry."""
         with self._lock:
-            entry_id = hashlib.md5(
+            entry_id = hashlib.sha256(
                 f"{self.project_id}{category}{content}{time.time()}".encode()
             ).hexdigest()[:16]
 

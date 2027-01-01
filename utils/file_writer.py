@@ -2,7 +2,7 @@ import os
 import re
 
 
-def save_generated_project(content, output_dir="output/project"):
+def save_generated_project(content: str, output_dir: str = "output/project"):
 
     os.makedirs(output_dir, exist_ok=True)
 

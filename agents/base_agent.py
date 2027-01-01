@@ -33,7 +33,7 @@ class BaseAgent:
     # ── Cache helpers ──────────────────────────────────────────────────────────
 
     def _cache_path(self, task: str):
-        key = hashlib.md5(f"{self.system_prompt}{task}".encode("utf-8")).hexdigest()
+        key = hashlib.sha256(f"{self.system_prompt}{task}".encode("utf-8")).hexdigest()
         safe_name = self.name.replace(" ", "_")
         config.CACHE_DIR.mkdir(parents=True, exist_ok=True)
         return config.CACHE_DIR / f"{safe_name}_{key}.txt"
