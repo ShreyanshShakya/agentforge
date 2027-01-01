@@ -297,32 +297,32 @@ def run_pipeline(args):
     logger.info("=== Phase 1: System Design ===")
 
     analysis = analyst.run(task, use_cache=use_cache)
-    logger.info("\n--- ANALYST ---\n%s", analysis)
+    logger.info("Analyst: analysis complete (%d chars)", len(analysis))
 
     architecture = architect.run(
         f"Requirements:\n{analysis}",
         use_cache=use_cache,
     )
-    logger.info("\n--- ARCHITECT ---\n%s", architecture)
+    logger.info("Architect: architecture complete (%d chars)", len(architecture))
 
     critique = critic.run(
         f"Requirements:\n{analysis}\n\nArchitecture:\n{architecture}",
         use_cache=use_cache,
     )
-    logger.info("\n--- CRITIC ---\n%s", critique)
+    logger.info("Critic: critique complete (%d chars)", len(critique))
 
     plan = planner.run(
         f"Requirements:\n{analysis}\n\nArchitecture:\n{architecture}\n\nCritique:\n{critique}",
         use_cache=use_cache,
     )
-    logger.info("\n--- PLANNER ---\n%s", plan)
+    logger.info("Planner: plan complete (%d chars)", len(plan))
 
     consensus_output = consensus.run(
         f"ANALYSIS:\n{analysis}\n\nARCHITECTURE:\n{architecture}\n\n"
         f"CRITIQUE:\n{critique}\n\nPLAN:\n{plan}",
         use_cache=use_cache,
     )
-    logger.info("\n--- CONSENSUS ---\n%s", consensus_output)
+    logger.info("Consensus: consensus complete (%d chars)", len(consensus_output))
 
     config.SPEC_FILE.write_text(consensus_output, encoding="utf-8")
     logger.info("Specification saved: %s", config.SPEC_FILE)
@@ -550,19 +550,19 @@ def handle_memory_commands(args):
 
     if args.memory_stats:
         stats = store.stats()
-        print(f"\n=== Memory Statistics (Project: {project_id}) ===")
-        print(f"Total Entries    : {stats['total_entries']}")
-        print(f"Categories       : {stats['categories']}")
+        logger.info("=== Memory Statistics (Project: %s) ===", project_id)
+        logger.info("Total Entries    : %d", stats['total_entries'])
+        logger.info("Categories       : %s", stats['categories'])
         if stats['oldest']:
-            print(f"Oldest Entry     : {datetime.fromtimestamp(stats['oldest'])}")
+            logger.info("Oldest Entry     : %s", datetime.fromtimestamp(stats['oldest']))
         if stats['newest']:
-            print(f"Newest Entry     : {datetime.fromtimestamp(stats['newest'])}")
+            logger.info("Newest Entry     : %s", datetime.fromtimestamp(stats['newest']))
         return
 
     if args.memory_export:
         export_path = Path(args.memory_export)
         store.export(export_path)
-        print(f"Memory exported to {export_path}")
+        logger.info("Memory exported to %s", export_path)
         return
 
     if args.memory_import:
@@ -571,7 +571,7 @@ def handle_memory_commands(args):
             logger.error("Import file not found: %s", import_path)
             sys.exit(1)
         store.import_memory(import_path)
-        print(f"Memory imported from {import_path}")
+        logger.info("Memory imported from %s", import_path)
         return
 
     if args.memory_clear:
@@ -579,21 +579,20 @@ def handle_memory_commands(args):
         if confirm.lower() == 'y':
             store.entries.clear()
             store._save()
-            print("Memory cleared")
+            logger.info("Memory cleared")
         else:
-            print("Cancelled")
+            logger.info("Cancelled")
         return
 
 
 def handle_list_languages():
     """List supported languages."""
-    print("Supported Programming Languages:")
+    logger.info("Supported Programming Languages:")
     for lang, cfg in SUPPORTED_LANGUAGES.items():
         ext = ", ".join(cfg["extensions"])
-        print(f"  {lang:15} extensions: {ext}")
-        print(f"  {'':15} test: {cfg['test_pattern']}, framework: {cfg['test_framework']}")
-        print(f"  {'':15} package: {cfg['package_manager']}, config: {', '.join(cfg['config_files'])}")
-        print()
+        logger.info("  %-15s extensions: %s", lang, ext)
+        logger.info("  %-15s test: %s, framework: %s", "", cfg["test_pattern"], cfg["test_framework"])
+        logger.info("  %-15s package: %s, config: %s", "", cfg["package_manager"], ", ".join(cfg["config_files"]))
 
 
 # ── Entry point ────────────────────────────────────────────────────────────────
@@ -607,9 +606,9 @@ def main():
 
     # Handle standalone commands that don't need a task
     if args.list_models:
-        print("Available models:")
+        logger.info("Available models:")
         for m in AVAILABLE_MODELS:
-            print(f"  {m}")
+            logger.info("  %s", m)
         sys.exit(0)
 
     if args.list_languages:

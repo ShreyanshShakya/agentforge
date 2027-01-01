@@ -8,6 +8,7 @@ from ollama import chat
 import time
 import hashlib
 import logging
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
 
 import config
 
@@ -75,14 +76,24 @@ class BaseAgent:
         logger.info("%s: calling LLM (model=%s)", self.name, self.model)
         start = time.time()
 
-        response = chat(
-            model=self.model,
-            messages=[
-                {"role": "system", "content": self.system_prompt},
-                {"role": "user",   "content": task},
-            ],
-            options={"num_predict": self.num_predict},
-        )
+        try:
+            with ThreadPoolExecutor() as executor:
+                future = executor.submit(
+                    chat,
+                    model=self.model,
+                    messages=[
+                        {"role": "system", "content": self.system_prompt},
+                        {"role": "user",   "content": task},
+                    ],
+                    options={"num_predict": self.num_predict},
+                )
+                response = future.result(timeout=120)
+        except FuturesTimeoutError:
+            logger.error("%s: LLM call timed out after 120s", self.name)
+            raise
+        except Exception as exc:
+            logger.error("%s: LLM call failed: %s", self.name, exc)
+            raise
 
         elapsed = time.time() - start
         logger.info("%s: completed in %.2fs", self.name, elapsed)

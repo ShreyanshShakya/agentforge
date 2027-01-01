@@ -67,9 +67,9 @@ class AutonomousAgent:
     def __init__(
         self,
         project_dir: Path,
-        project_id: str = None,
-        max_iterations: int = None,
-        goal_timeout: int = None,
+        project_id: Optional[str] = None,
+        max_iterations: Optional[int] = None,
+        goal_timeout: Optional[int] = None,
     ):
         self.project_dir = project_dir
         self.project_id = project_id or f"auto_{int(time.time())}"

@@ -52,7 +52,8 @@ def _ensure_source_symbol_import(code: str, path: str, validated_code: str) -> s
         insert_at = 1 if lines and lines[0].strip() == "import pytest" else 0
         lines.insert(insert_at, import_line + "\n")
         return "".join(lines)
-    except (SyntaxError, ValueError):
+    except (SyntaxError, ValueError) as exc:
+        logger.warning("AST parse failed for %s: %s", path, exc)
         return code
 
 
@@ -239,9 +240,17 @@ def run_test_pipeline(
     )
 
     if result.returncode != 0:
+        # Sanitize output: do not leak source code or file paths to callers
+        stderr_lines = (result.stderr or "").splitlines()
+        stdout_lines = (result.stdout or "").splitlines()
+        # Keep only summary lines (pass/fail counts, error counts)
+        summary_lines = [l for l in stderr_lines + stdout_lines
+                        if "passed" in l.lower() or "failed" in l.lower()
+                        or "error" in l.lower() or "=== " in l]
+        summary = "\n".join(summary_lines[:10]) if summary_lines else "pytest failure (no summary)"
         return (
             False,
-            f"Pytest Execution Failed:\n{result.stderr}\n{result.stdout}",
+            f"Pytest Execution Failed:\n{summary}",
             "PYTEST_FAILURE",
         )
 

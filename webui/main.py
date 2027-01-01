@@ -11,13 +11,15 @@ from pathlib import Path
 from typing import Dict, List, Optional, Any
 from dataclasses import dataclass, asdict, field
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Request
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Request, Header, Depends
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import HTMLResponse, FileResponse
 from pydantic import BaseModel
 
 import sys
+import config
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from agents.autonomous_agent import AutonomousAgent, Goal, GoalStatus, Task
@@ -25,7 +27,68 @@ from utils.memory import get_memory_store
 
 logger = logging.getLogger(__name__)
 
+
+def verify_auth(authorization: Optional[str] = None) -> bool:
+    """Verify Bearer token authentication against memory server secret key."""
+    try:
+        import config as agentforge_config
+        secret_key = getattr(agentforge_config.settings, 'secret_key', None) if hasattr(agentforge_config, 'settings') else None
+    except Exception:
+        secret_key = None
+    if not secret_key or secret_key == "change-me-in-production":
+        return False
+    if not authorization or not authorization.startswith("Bearer "):
+        return False
+    token = authorization[len("Bearer "):]
+    return token == secret_key
+
+
+def require_auth(authorization: Optional[str] = None):
+    """Dependency that enforces authentication on endpoints."""
+    if not verify_auth(authorization):
+        raise HTTPException(status_code=401, detail="Authentication required")
+    return True
+
+
+# Simple in-memory rate limiter
+_rate_limits: dict[str, list[float]] = {}
+_RATE_LIMIT_WINDOW = 60  # seconds
+_RATE_LIMIT_MAX_REQUESTS = 30  # max requests per window
+
+
+def check_rate_limit(client_id: str) -> bool:
+    """Check if client has exceeded rate limit. Returns True if allowed."""
+    import time as _time
+    now = _time.time()
+    window_start = now - _RATE_LIMIT_WINDOW
+    if client_id not in _rate_limits:
+        _rate_limits[client_id] = []
+    # Remove old entries
+    _rate_limits[client_id] = [t for t in _rate_limits[client_id] if t > window_start]
+    if len(_rate_limits[client_id]) >= _RATE_LIMIT_MAX_REQUESTS:
+        return False
+    _rate_limits[client_id].append(now)
+    return True
+
+
+def rate_limit_dependency(client_id: Optional[str] = Header(None, alias="X-Client-ID")):
+    """Dependency that enforces rate limiting."""
+    if client_id is None:
+        client_id = "anonymous"
+    if not check_rate_limit(client_id):
+        raise HTTPException(status_code=429, detail="Rate limit exceeded")
+    return True
+
+
 app = FastAPI(title="AgentForge Web UI", version="1.1.0")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:8080", "http://127.0.0.1:8080"],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 
 # Static files and templates
 WEBUI_DIR = Path(__file__).parent
@@ -120,19 +183,17 @@ async def index(request: Request):
 
 
 @app.get("/api/status")
-async def get_status():
+async def get_status(authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
     if not manager.agent:
         return {"running": False, "message": "No agent running"}
     return manager.agent.get_status()
 
 
 @app.post("/api/agent/start")
-async def start_agent(request: StartAgentRequest):
+async def start_agent(request: StartAgentRequest, authorization: Optional[str] = Header(None), _auth: bool = Depends(require_auth), _rl: bool = Depends(rate_limit_dependency)):
     if manager.agent and manager.agent.running:
         raise HTTPException(status_code=400, detail="Agent already running")
 
-    # Import here to avoid circular imports
-    import config
     from agents.analyst import AnalystAgent
     from agents.architect import ArchitectAgent
     from agents.critic import CriticAgent
@@ -238,7 +299,7 @@ async def run_agent_background(agent: AutonomousAgent):
 
 
 @app.post("/api/agent/stop")
-async def stop_agent():
+async def stop_agent(authorization: Optional[str] = Header(None), _auth: bool = Depends(require_auth), _rl: bool = Depends(rate_limit_dependency)):
     if manager.agent:
         manager.agent.stop()
         return {"status": "stopping"}
@@ -246,7 +307,7 @@ async def stop_agent():
 
 
 @app.post("/api/agent/goal")
-async def add_goal(request: GoalRequest):
+async def add_goal(request: GoalRequest, authorization: Optional[str] = Header(None), _auth: bool = Depends(require_auth), _rl: bool = Depends(rate_limit_dependency)):
     if not manager.agent:
         raise HTTPException(status_code=400, detail="No agent running")
     goal_id = manager.agent.add_goal(request.description, request.priority, request.tags)
@@ -254,7 +315,7 @@ async def add_goal(request: GoalRequest):
 
 
 @app.get("/api/agent/goals")
-async def list_goals():
+async def list_goals(authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
     if not manager.agent:
         return {"goals": []}
     return {
@@ -274,7 +335,7 @@ async def list_goals():
 
 
 @app.get("/api/agent/tasks")
-async def list_tasks():
+async def list_tasks(authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
     if not manager.agent:
         return {"tasks": []}
     return {
@@ -295,7 +356,7 @@ async def list_tasks():
 
 
 @app.get("/api/project/files")
-async def list_project_files():
+async def list_project_files(authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
     """List generated project files"""
     project_dir = config.PROJECT_DIR
     if not project_dir.exists():
@@ -318,14 +379,15 @@ async def get_file(path: str):
     """Get file content"""
     project_dir = config.PROJECT_DIR
     file_path = project_dir / path
-    if not file_path.exists() or not file_path.is_file():
-        raise HTTPException(status_code=404, detail="File not found")
 
-    # Prevent directory traversal
+    # Prevent directory traversal - check BEFORE any filesystem access
     try:
-        file_path.relative_to(project_dir)
+        file_path.resolve().relative_to(project_dir.resolve())
     except ValueError:
         raise HTTPException(status_code=403, detail="Access denied")
+
+    if not file_path.exists() or not file_path.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
 
     content = file_path.read_text(encoding="utf-8", errors="replace")
     return {"path": path, "content": content}
@@ -333,20 +395,21 @@ async def get_file(path: str):
 
 # Memory endpoints
 @app.get("/api/memory/stats")
-async def memory_stats(project_id: str = "default"):
+async def memory_stats(project_id: str = "default", authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
     store = get_memory_store(project_id)
     return store.stats()
 
 
 @app.post("/api/memory/search")
-async def memory_search(request: MemoryQueryRequest):
+async def memory_search(request: MemoryQueryRequest, authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
     from utils.memory import recall_relevant
     result = recall_relevant(request.query, max_entries=request.top_k)
     return {"results": result}
 
 
 @app.get("/api/memory/entries")
-async def memory_entries(project_id: str = "default", category: str = None, limit: int = 50):
+async def memory_entries(project_id: str = "default", category: str = None, limit: int = 50,
+                         authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
     store = get_memory_store(project_id)
     entries = store.get_recent(category, limit) if category else store.get_recent(limit=limit)
     return {"entries": [e.to_dict() for e in entries]}
@@ -354,7 +417,10 @@ async def memory_entries(project_id: str = "default", category: str = None, limi
 
 # WebSocket endpoint
 @app.websocket("/ws")
-async def websocket_endpoint(websocket: WebSocket):
+async def websocket_endpoint(websocket: WebSocket, authorization: Optional[str] = None):
+    if not verify_auth(authorization):
+        await websocket.close(code=4001, reason="Authentication required")
+        return
     await manager.connect(websocket)
     try:
         # Send initial status if agent is running

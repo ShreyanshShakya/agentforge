@@ -166,5 +166,4 @@ MEMORY_AUTO_SAVE     = True
 
 # ─── Paths (extended) ──────────────────────────────────────────────────────────
 
-MEMORY_DIR.mkdir(parents=True, exist_ok=True)
-MEMORY_VECTOR_STORE.mkdir(parents=True, exist_ok=True)
+# Directory creation is deferred to runtime (main.py) to avoid side effects at import time.

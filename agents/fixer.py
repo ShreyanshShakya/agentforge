@@ -1,9 +1,10 @@
+from typing import Optional
 from agents.base_agent import BaseAgent
 import config
 
 
 class FixerAgent(BaseAgent):
-    def __init__(self, model: str = None):
+    def __init__(self, model: Optional[str] = None):
         super().__init__(
             name="Fixer",
             model=model or config.DEFAULT_CODER_MODEL,

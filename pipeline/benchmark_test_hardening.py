@@ -147,8 +147,8 @@ def oracle_correct_literal_expectations(code: str, oracle_code: str) -> str:
         "v=ns[p['name']](*p['args'],**p['kwargs'])\n"
         "def safe(x):\n"
         " if x is None or type(x) in (bool,int,float,str): return x\n"
-        " if type(x) is list: return [safe(i) for i in x]\n"
-        " if type(x) is dict and all(type(k) is str for k in x): return {k:safe(v) for k,v in x.items()}\n"
+        " if isinstance(x, list): return [safe(i) for i in x]\n"
+        " if isinstance(x, dict) and all(isinstance(k, str) for k in x): return {k:safe(v) for k,v in x.items()}\n"
         " raise TypeError('non-JSON-native oracle result')\n"
         "print(json.dumps(safe(v),ensure_ascii=False))\n"
     )

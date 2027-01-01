@@ -10,3 +10,9 @@ CHANGES.md
 *.pem
 project.tar.gz
 
+# CodeGraph index (local only)
+.codegraph/
+
+# Repo-specific agent instructions (local only)
+AGENTS.md
+

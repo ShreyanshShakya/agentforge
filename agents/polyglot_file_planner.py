@@ -14,7 +14,7 @@ from utils.language import detect_language, get_language_config, LANGUAGE_CONFIG
 class PolyglotFilePlannerAgent(BaseAgent):
     """File planner that supports multiple programming languages."""
 
-    def __init__(self, model: str = None, target_language: str = None):
+    def __init__(self, model: Optional[str] = None, target_language: Optional[str] = None):
         super().__init__(
             name="Polyglot File Planner",
             model=model or config.DEFAULT_PLANNER_MODEL,
@@ -23,7 +23,7 @@ class PolyglotFilePlannerAgent(BaseAgent):
         )
         self.target_language = target_language
 
-    def _build_system_prompt(self, target_language: str = None) -> str:
+    def _build_system_prompt(self, target_language: Optional[str] = None) -> str:
         """Build system prompt with language-specific guidance."""
         lang = target_language or config.DEFAULT_LANGUAGE
         lang_cfg = get_language_config(lang)

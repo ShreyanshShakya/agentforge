@@ -8,13 +8,14 @@ import subprocess
 import sys
 import logging
 from pathlib import Path
+from typing import Optional
 
 import config
 
 logger = logging.getLogger(__name__)
 
 
-def resolve_dependencies(project_dir: Path = None) -> tuple[bool, str | None]:
+def resolve_dependencies(project_dir: Optional[Path] = None) -> tuple[bool, str | None]:
     """
     Find and install requirements.txt from the generated project.
 

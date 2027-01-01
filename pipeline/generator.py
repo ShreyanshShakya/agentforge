@@ -9,6 +9,7 @@ import logging
 import re
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from typing import Any, Optional
 
 import config
 from utils.cleaner import extract_python_code, strip_markdown
@@ -41,7 +42,7 @@ def load_repair_history(path: str) -> list[str]:
     return []
 
 
-def save_repair_history(path: str, history: list[str]):
+def save_repair_history(path: str, history: list[str]) -> None:
     """Persist repair history for a file to disk."""
     p = _repair_history_path(path)
     p.write_text(json.dumps(history, indent=2), encoding="utf-8")
@@ -50,14 +51,14 @@ def save_repair_history(path: str, history: list[str]):
 # ── Single-file generation ─────────────────────────────────────────────────────
 
 def generate_file(
-    file_info: dict,
+    file_info: dict[str, Any],
     consensus_output: str,
-    coder,
-    fixer,
-    import_validator,
-    test_generator,
+    coder: Any,
+    fixer: Any,
+    import_validator: Any,
+    test_generator: Any,
     use_cache: bool = True,
-) -> dict:
+) -> dict[str, Any]:
     """
     Generate, validate, and (if needed) repair a single file.
 
@@ -210,9 +211,9 @@ CURRENT CODE:
     return {"path": path, "success": False, "attempts": config.MAX_RETRIES, "error": final_error}
 
 
-def _validate(path, validated_code, context_structure, full_path,
-              consensus_output, description, import_validator, test_generator,
-              use_cache, force_regenerate_tests=False):
+def _validate(path: str, validated_code: str, context_structure: str, full_path: Path,
+              consensus_output: str, description: str, import_validator: Any, test_generator: Any,
+              use_cache: bool, force_regenerate_tests: bool = False) -> tuple[bool, str | None, str | None]:
     """Run compilation check then full test pipeline. Returns (is_valid, error, error_type)."""
     if not path.endswith(".py"):
         return True, None, None
@@ -244,7 +245,7 @@ def _validate(path, validated_code, context_structure, full_path,
     return True, None, None
 
 
-def _save_error_log(path: str, error: str):
+def _save_error_log(path: str, error: str) -> None:
     """Write final error to the errors directory for post-run inspection."""
     config.ERRORS_DIR.mkdir(parents=True, exist_ok=True)
     safe = path.replace("/", "_").replace("\\", "_")
@@ -255,15 +256,15 @@ def _save_error_log(path: str, error: str):
 # ── Parallel generation entry point ───────────────────────────────────────────
 
 def generate_all_files(
-    file_plan: list[dict],
+    file_plan: list[dict[str, Any]],
     consensus_output: str,
-    coder,
-    fixer,
-    import_validator,
-    test_generator,
+    coder: Any,
+    fixer: Any,
+    import_validator: Any,
+    test_generator: Any,
     use_cache: bool = True,
-    max_workers: int = None,
-) -> list[dict]:
+    max_workers: Optional[int] = None,
+) -> list[dict[str, Any]]:
     """
     Generate all files in the plan using a thread pool.
 

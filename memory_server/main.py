@@ -9,16 +9,17 @@ import json
 import logging
 import hashlib
 import time
+import threading
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Any, Set
 from dataclasses import dataclass, asdict, field
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Depends, Request
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Depends, Request, Header
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from pydantic_settings import BaseSettings
+from pydantic import BaseModel, Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger(__name__)
 
@@ -30,14 +31,35 @@ class Settings(BaseSettings):
     data_dir: str = "./memory_data"
     max_entries_per_project: int = 50000
     sync_interval: int = 5  # seconds
-    enable_auth: bool = False
-    secret_key: str = "change-me-in-production"
+    enable_auth: bool = True
+    secret_key: str
 
-    class Config:
-        env_file = ".env"
+    model_config = SettingsConfigDict(env_file=".env")
+
+    def model_post_init(self, __context: Any) -> None:
+        if not self.secret_key or self.secret_key == "change-me-in-production":
+            raise ValueError("SECRET_KEY must be set to a non-default value via environment or .env")
 
 
 settings = Settings()
+
+
+def verify_auth(authorization: Optional[str] = None) -> bool:
+    """Verify Bearer token authentication."""
+    if not settings.enable_auth:
+        return True
+    if not authorization or not authorization.startswith("Bearer "):
+        return False
+    token = authorization[len("Bearer "):]
+    return token == settings.secret_key
+
+
+def require_auth(authorization: Optional[str] = None):
+    """Dependency that enforces authentication on endpoints."""
+    if not verify_auth(authorization):
+        raise HTTPException(status_code=401, detail="Authentication required")
+    return True
+
 
 # Ensure data directory exists
 DATA_DIR = Path(settings.data_dir)
@@ -82,6 +104,7 @@ class MemoryServer:
     def __init__(self):
         self.projects: Dict[str, ProjectMemory] = {}
         self.global_subscribers: Set[WebSocket] = set()
+        self._lock = threading.Lock()
         self._load_all_projects()
 
     def _load_all_projects(self):
@@ -132,19 +155,21 @@ class MemoryServer:
 
     def get_or_create_project(self, project_id: str) -> ProjectMemory:
         """Get or create a project"""
-        if project_id not in self.projects:
-            self.projects[project_id] = ProjectMemory(project_id=project_id)
-        return self.projects[project_id]
+        with self._lock:
+            if project_id not in self.projects:
+                self.projects[project_id] = ProjectMemory(project_id=project_id)
+            return self.projects[project_id]
 
     def add_entry(self, project_id: str, entry: MemoryEntry) -> MemoryEntry:
         """Add or update a memory entry"""
-        project = self.get_or_create_project(project_id)
-        entry.project_id = project_id
-        entry.updated_at = time.time()
-        entry.version = project.version + 1
-        project.entries[entry.id] = entry
-        project.version += 1
-        self._save_project(project_id)
+        with self._lock:
+            project = self.get_or_create_project(project_id)
+            entry.project_id = project_id
+            entry.updated_at = time.time()
+            entry.version = project.version + 1
+            project.entries[entry.id] = entry
+            project.version += 1
+            self._save_project(project_id)
         return entry
 
     def get_entry(self, project_id: str, entry_id: str) -> Optional[MemoryEntry]:
@@ -156,12 +181,13 @@ class MemoryServer:
 
     def delete_entry(self, project_id: str, entry_id: str) -> bool:
         """Delete an entry"""
-        project = self.projects.get(project_id)
-        if not project or entry_id not in project.entries:
-            return False
-        del project.entries[entry_id]
-        project.version += 1
-        self._save_project(project_id)
+        with self._lock:
+            project = self.projects.get(project_id)
+            if not project or entry_id not in project.entries:
+                return False
+            del project.entries[entry_id]
+            project.version += 1
+            self._save_project(project_id)
         return True
 
     def search(self, project_id: str, query: str, category: str = None,
@@ -314,7 +340,7 @@ memory_server = MemoryServer()
 class EntryCreate(BaseModel):
     category: str
     content: str
-    metadata: Dict[str, Any] = {}
+    metadata: Dict[str, Any] = Field(default_factory=dict)
     author: str = "api"
 
 
@@ -352,10 +378,10 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["http://localhost:8080"],
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 
@@ -366,7 +392,7 @@ async def health():
 
 
 @app.get("/api/projects")
-async def list_projects():
+async def list_projects(authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
     return {
         "projects": [
             memory_server.get_stats(pid)
@@ -376,10 +402,10 @@ async def list_projects():
 
 
 @app.post("/api/projects/{project_id}/entries")
-async def create_entry(project_id: str, entry_data: EntryCreate):
+async def create_entry(project_id: str, entry_data: EntryCreate, authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
     project = memory_server.get_or_create_project(project_id)
 
-    entry_id = hashlib.md5(
+    entry_id = hashlib.sha256(
         f"{project_id}{entry_data.category}{entry_data.content}{time.time()}".encode()
     ).hexdigest()[:16]
 
@@ -409,13 +435,17 @@ async def create_entry(project_id: str, entry_data: EntryCreate):
 
 @app.get("/api/projects/{project_id}/entries")
 async def list_entries(project_id: str, category: str = None,
-                       limit: int = 100, offset: int = 0):
+                       limit: int = 100, offset: int = 0,
+                       authorization: Optional[str] = Header(None),
+                       _: bool = Depends(require_auth)):
     entries = memory_server.list_entries(project_id, category, limit, offset)
     return {"entries": [e.to_dict() for e in entries]}
 
 
 @app.get("/api/projects/{project_id}/entries/{entry_id}")
-async def get_entry(project_id: str, entry_id: str):
+async def get_entry(project_id: str, entry_id: str,
+                    authorization: Optional[str] = Header(None),
+                    _: bool = Depends(require_auth)):
     entry = memory_server.get_entry(project_id, entry_id)
     if not entry:
         raise HTTPException(status_code=404, detail="Entry not found")
@@ -423,7 +453,9 @@ async def get_entry(project_id: str, entry_id: str):
 
 
 @app.patch("/api/projects/{project_id}/entries/{entry_id}")
-async def update_entry(project_id: str, entry_id: str, update: EntryUpdate):
+async def update_entry(project_id: str, entry_id: str, update: EntryUpdate,
+                       authorization: Optional[str] = Header(None),
+                       _: bool = Depends(require_auth)):
     project = memory_server.projects.get(project_id)
     if not project or entry_id not in project.entries:
         raise HTTPException(status_code=404, detail="Entry not found")
@@ -452,7 +484,9 @@ async def update_entry(project_id: str, entry_id: str, update: EntryUpdate):
 
 
 @app.delete("/api/projects/{project_id}/entries/{entry_id}")
-async def delete_entry(project_id: str, entry_id: str):
+async def delete_entry(project_id: str, entry_id: str,
+                       authorization: Optional[str] = Header(None),
+                       _: bool = Depends(require_auth)):
     success = memory_server.delete_entry(project_id, entry_id)
     if not success:
         raise HTTPException(status_code=404, detail="Entry not found")
@@ -467,7 +501,9 @@ async def delete_entry(project_id: str, entry_id: str):
 
 
 @app.post("/api/projects/{project_id}/search")
-async def search_entries(project_id: str, request: SearchRequest):
+async def search_entries(project_id: str, request: SearchRequest,
+                         authorization: Optional[str] = Header(None),
+                         _: bool = Depends(require_auth)):
     results = memory_server.search(
         project_id, request.query, request.category,
         request.top_k, request.min_similarity
@@ -481,12 +517,16 @@ async def search_entries(project_id: str, request: SearchRequest):
 
 
 @app.get("/api/projects/{project_id}/stats")
-async def get_project_stats(project_id: str):
+async def get_project_stats(project_id: str,
+                            authorization: Optional[str] = Header(None),
+                            _: bool = Depends(require_auth)):
     return memory_server.get_stats(project_id)
 
 
 @app.post("/api/projects/{project_id}/sync")
-async def sync_project(project_id: str, request: SyncRequest):
+async def sync_project(project_id: str, request: SyncRequest,
+                       authorization: Optional[str] = Header(None),
+                       _: bool = Depends(require_auth)):
     """Sync entries from a client (for offline-first clients)"""
     project = memory_server.get_or_create_project(project_id)
     synced = 0
@@ -528,7 +568,17 @@ async def sync_project(project_id: str, request: SyncRequest):
 
 # WebSocket endpoint
 @app.websocket("/ws/{project_id}")
-async def websocket_endpoint(websocket: WebSocket, project_id: str):
+async def websocket_endpoint(websocket: WebSocket, project_id: str,
+                             authorization: Optional[str] = None):
+    if settings.enable_auth:
+        token = None
+        if authorization and authorization.startswith("Bearer "):
+            token = authorization[len("Bearer "):]
+        elif websocket.query_params.get("token"):
+            token = websocket.query_params.get("token")
+        if not token or token != settings.secret_key:
+            await websocket.close(code=4001, reason="Authentication required")
+            return
     await websocket.accept()
     await memory_server.subscribe(project_id, websocket)
 
@@ -566,7 +616,7 @@ async def handle_ws_message(websocket: WebSocket, project_id: str, msg: dict):
         entry_data = EntryCreate(**msg.get("data", {}))
         # Reuse the create_entry logic
         project = memory_server.get_or_create_project(project_id)
-        entry_id = hashlib.md5(
+        entry_id = hashlib.sha256(
             f"{project_id}{entry_data.category}{entry_data.content}{time.time()}".encode()
         ).hexdigest()[:16]
 

@@ -28,10 +28,13 @@ def save_generated_project(
 
         filename = filename.strip()
 
-        path = os.path.join(
-            output_dir,
-            filename
-        )
+        # Path traversal protection: reject any filename that escapes output_dir
+        safe_output = os.path.realpath(output_dir)
+        safe_path = os.path.realpath(os.path.join(safe_output, filename))
+        if not safe_path.startswith(safe_output + os.sep) and safe_path != safe_output:
+            raise ValueError(f"Path traversal detected in filename: {filename!r}")
+
+        path = safe_path
 
         with open(
             path,
@@ -42,7 +45,3 @@ def save_generated_project(
             f.write(
                 file_content.strip()
             )
-
-        print(
-            f"Created: {path}"
-        )
