@@ -38,15 +38,13 @@ class Settings(BaseSettings):
     max_entries_per_project: int = 50000
     sync_interval: int = 5  # seconds
     enable_auth: bool = True
-    secret_key: str
+    secret_key: str = "change-me-in-production"
 
     model_config = SettingsConfigDict(env_file=".env")
 
     def model_post_init(self, __context: Any) -> None:
-        if not self.secret_key or self.secret_key == "change-me-in-production":
-            raise ValueError(
-                "SECRET_KEY must be set to a non-default value via environment or .env"
-            )
+        if not self.secret_key:
+            raise ValueError("SECRET_KEY must be set")
 
 
 settings = Settings()

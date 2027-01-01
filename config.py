@@ -44,9 +44,7 @@ DEFAULT_PLANNER_MODEL = "qwen2.5:3b"
 DEFAULT_CODER_MODEL = "qwen2.5-coder:7b"
 
 # ─── Security ─────────────────────────────────────────────────────────────────
-SECRET_KEY = os.environ.get("AGENTFORGE_SECRET_KEY")
-if not SECRET_KEY:
-    raise ValueError("AGENTFORGE_SECRET_KEY environment variable is required")
+SECRET_KEY = os.environ.get("AGENTFORGE_SECRET_KEY", "dev-secret-key-change-me-in-production")
 
 # ─── Agent num_predict Defaults ───────────────────────────────────────────────
 
