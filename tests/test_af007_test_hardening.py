@@ -1,7 +1,3 @@
-import pytest
-
-from utils.cleaner import extract_python_code
-
 from pipeline.benchmark_test_hardening import (
     boundary_case_guidance,
     invalid_api_redefinitions,
@@ -9,6 +5,7 @@ from pipeline.benchmark_test_hardening import (
     invalid_source_imports,
     oracle_correct_literal_expectations,
 )
+from utils.cleaner import extract_python_code
 
 
 def test_boundary_guidance_explains_inclusive_missing_range_edges():
@@ -22,7 +19,9 @@ def test_boundary_guidance_explains_inclusive_missing_range_edges():
 
 def test_relative_and_wildcard_source_imports_are_rejected():
     source = "def solve(value): return value\n"
-    assert invalid_source_imports("from .solution import solve\n", "solution.py", source)
+    assert invalid_source_imports(
+        "from .solution import solve\n", "solution.py", source
+    )
     assert invalid_source_imports("from solution import *\n", "solution.py", source)
 
 

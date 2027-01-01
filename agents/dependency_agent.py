@@ -4,17 +4,18 @@ Dependency Resolution Agent — installs the generated project's requirements.tx
 into an isolated virtual environment inside PROJECT_DIR before tests run.
 """
 
+import logging
 import subprocess
 import sys
-import logging
 from pathlib import Path
+from typing import Optional
 
 import config
 
 logger = logging.getLogger(__name__)
 
 
-def resolve_dependencies(project_dir: Path = None) -> tuple[bool, str | None]:
+def resolve_dependencies(project_dir: Optional[Path] = None) -> tuple[bool, str | None]:
     """
     Find and install requirements.txt from the generated project.
 
@@ -50,11 +51,11 @@ def resolve_dependencies(project_dir: Path = None) -> tuple[bool, str | None]:
 
     # ── Locate pip inside the venv ────────────────────────────────────────────
     if (venv_dir / "bin" / "pip").exists():
-        pip = str(venv_dir / "bin" / "pip")       # Linux / macOS
+        pip = str(venv_dir / "bin" / "pip")  # Linux / macOS
     elif (venv_dir / "Scripts" / "pip.exe").exists():
         pip = str(venv_dir / "Scripts" / "pip.exe")  # Windows
     else:
-        pip = str(venv_dir / "bin" / "pip")        # fallback
+        pip = str(venv_dir / "bin" / "pip")  # fallback
 
     # ── Install requirements ──────────────────────────────────────────────────
     logger.info("DependencyAgent: installing %s", req_file)
@@ -62,14 +63,13 @@ def resolve_dependencies(project_dir: Path = None) -> tuple[bool, str | None]:
         [pip, "install", "-r", str(req_file), "--quiet"],
         capture_output=True,
         text=True,
-        timeout=config.SUBPROCESS_TIMEOUT * 5,   # allow longer for downloads
+        timeout=config.SUBPROCESS_TIMEOUT * 5,  # allow longer for downloads
         cwd=str(project_dir),
     )
 
     if result.returncode != 0:
         msg = (
-            f"pip install failed (exit {result.returncode}):\n"
-            f"{result.stderr}\n{result.stdout}"
+            f"pip install failed (exit {result.returncode}):\n" f"{result.stderr}\n{result.stdout}"
         )
         logger.error("DependencyAgent: %s", msg)
         return False, msg

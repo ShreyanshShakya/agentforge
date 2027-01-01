@@ -13,12 +13,12 @@ Both steps are optional and only run when invoked from main.py with
 --integration enabled.
 """
 
+import logging
+import re
+import socket
 import subprocess
 import sys
 import time
-import socket
-import logging
-import re
 from pathlib import Path
 from typing import Any
 
@@ -30,31 +30,35 @@ logger = logging.getLogger(__name__)
 
 _FRAMEWORK_PATTERNS = {
     "fastapi": re.compile(r"\bfastapi\b", re.IGNORECASE),
-    "flask":   re.compile(r"\bflask\b",   re.IGNORECASE),
+    "flask": re.compile(r"\bflask\b", re.IGNORECASE),
 }
 
 _UVICORN_ENTRY_PATTERNS = [
     # uvicorn app.main:app  OR  uvicorn main:app
     re.compile(r'uvicorn\.run\(\s*["\']?(\S+?)["\']?\s*,', re.IGNORECASE),
-    re.compile(r'app\s*=\s*FastAPI\(', re.IGNORECASE),
+    re.compile(r"app\s*=\s*FastAPI\(", re.IGNORECASE),
 ]
 
 _FLASK_ENTRY_PATTERNS = [
-    re.compile(r'app\s*=\s*Flask\(', re.IGNORECASE),
-    re.compile(r'app\.run\(', re.IGNORECASE),
+    re.compile(r"app\s*=\s*Flask\(", re.IGNORECASE),
+    re.compile(r"app\.run\(", re.IGNORECASE),
 ]
 
 _ROUTE_PATTERNS = [
     # FastAPI / Flask route decorators
-    re.compile(r'@(?:app|router)\.(get|post|put|patch|delete|head)\(\s*["\']([^"\']+)["\']', re.IGNORECASE),
+    re.compile(
+        r'@(?:app|router)\.(get|post|put|patch|delete|head)\(\s*["\']([^"\']+)["\']',
+        re.IGNORECASE,
+    ),
 ]
 
-SERVER_STARTUP_TIMEOUT  = 20   # seconds to wait for server to accept connections
-SERVER_REQUEST_TIMEOUT  = 5    # seconds per HTTP request
-SERVER_PORT             = 18765  # local port used during integration tests
+SERVER_STARTUP_TIMEOUT = 20  # seconds to wait for server to accept connections
+SERVER_REQUEST_TIMEOUT = 5  # seconds per HTTP request
+SERVER_PORT = 18765  # local port used during integration tests
 
 
 # ── Public API ─────────────────────────────────────────────────────────────────
+
 
 def run_integration_phase(
     file_plan: list[dict],
@@ -80,7 +84,11 @@ def run_integration_phase(
         results["runtime"] = _run_runtime_test(entry_point, project_dir)
     else:
         logger.info("Integration: no runnable entry point found — skipping runtime test")
-        results["runtime"] = {"success": True, "output": "", "error": "No entry point found"}
+        results["runtime"] = {
+            "success": True,
+            "output": "",
+            "error": "No entry point found",
+        }
 
     # ── 2. API endpoint validation ────────────────────────────────────────────
     framework = _detect_framework(project_dir, file_plan)
@@ -94,6 +102,7 @@ def run_integration_phase(
 
 
 # ── Runtime test ───────────────────────────────────────────────────────────────
+
 
 def _find_entry_point(project_dir: Path, file_plan: list[dict]) -> Path | None:
     """
@@ -141,7 +150,7 @@ def _run_runtime_test(entry_point: Path, project_dir: Path) -> dict:
         return {
             "success": success,
             "output": result.stdout[:2000],
-            "error":  result.stderr[:2000] if not success else None,
+            "error": result.stderr[:2000] if not success else None,
         }
     except subprocess.TimeoutExpired as exc:
         # Process still running after 10s — treat as "started cleanly"
@@ -149,13 +158,14 @@ def _run_runtime_test(entry_point: Path, project_dir: Path) -> dict:
         return {
             "success": True,
             "output": (exc.stdout or b"").decode(errors="ignore")[:2000],
-            "error":  None,
+            "error": None,
         }
     except Exception as exc:
         return {"success": False, "output": "", "error": str(exc)}
 
 
 # ── API endpoint validation ────────────────────────────────────────────────────
+
 
 def _detect_framework(project_dir: Path, file_plan: list[dict]) -> str | None:
     """Return 'fastapi', 'flask', or None."""
@@ -190,11 +200,11 @@ def _find_app_module(project_dir: Path, file_plan: list[dict]) -> str | None:
             continue
         text = p.read_text(encoding="utf-8", errors="ignore")
         # FastAPI: app = FastAPI()
-        if re.search(r'app\s*=\s*FastAPI\(', text):
+        if re.search(r"app\s*=\s*FastAPI\(", text):
             module = fi["path"].replace("/", ".").replace("\\", ".").removesuffix(".py")
             return f"{module}:app"
         # Flask: app = Flask(__)
-        if re.search(r'app\s*=\s*Flask\(', text):
+        if re.search(r"app\s*=\s*Flask\(", text):
             module = fi["path"].replace("/", ".").replace("\\", ".").removesuffix(".py")
             return f"{module}:app"
     return None
@@ -217,7 +227,7 @@ def _discover_routes(project_dir: Path, file_plan: list[dict]) -> list[tuple[str
         for pattern in _ROUTE_PATTERNS:
             for m in pattern.finditer(text):
                 method = m.group(1).upper()
-                route  = m.group(2)
+                route = m.group(2)
                 if not route.startswith("/"):
                     route = "/" + route
                 key = (method, route)
@@ -263,26 +273,45 @@ def _run_api_validation(
     """
     Start the web server, hit each discovered endpoint, return results.
     """
-    import urllib.request
     import urllib.error
+    import urllib.request
 
     app_module = _find_app_module(project_dir, file_plan)
     if not app_module:
         return {"success": False, "results": [], "error": "Could not locate app module"}
 
-    port    = _free_port()
-    python  = _venv_python(project_dir)
-    routes  = _discover_routes(project_dir, file_plan)
+    port = _free_port()
+    python = _venv_python(project_dir)
+    routes = _discover_routes(project_dir, file_plan)
     logger.info("API validation: app=%s port=%d routes=%s", app_module, port, routes)
 
     # Build server start command
     if framework == "fastapi":
-        cmd = [python, "-m", "uvicorn", app_module,
-               "--host", "127.0.0.1", "--port", str(port), "--no-access-log"]
+        cmd = [
+            python,
+            "-m",
+            "uvicorn",
+            app_module,
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+            "--no-access-log",
+        ]
     else:  # flask
         module, obj = app_module.split(":") if ":" in app_module else (app_module, "app")
-        cmd = [python, "-m", "flask", "--app", module, "run",
-               "--host", "127.0.0.1", "--port", str(port)]
+        cmd = [
+            python,
+            "-m",
+            "flask",
+            "--app",
+            module,
+            "run",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+        ]
 
     server_proc = None
     endpoint_results: list[dict] = []
@@ -298,7 +327,9 @@ def _run_api_validation(
         )
 
         if not _wait_for_port(port, SERVER_STARTUP_TIMEOUT):
-            stderr = server_proc.stderr.read(2000).decode(errors="ignore") if server_proc.stderr else ""
+            stderr = (
+                server_proc.stderr.read(2000).decode(errors="ignore") if server_proc.stderr else ""
+            )
             return {
                 "success": False,
                 "results": [],
@@ -317,17 +348,27 @@ def _run_api_validation(
             except urllib.error.HTTPError as e:
                 status = e.code
             except Exception as e:
-                endpoint_results.append({
-                    "method": method, "route": route,
-                    "status": None, "success": False, "error": str(e),
-                })
+                endpoint_results.append(
+                    {
+                        "method": method,
+                        "route": route,
+                        "status": None,
+                        "success": False,
+                        "error": str(e),
+                    }
+                )
                 continue
 
             success = 200 <= status < 300
-            endpoint_results.append({
-                "method": method, "route": route,
-                "status": status, "success": success, "error": None,
-            })
+            endpoint_results.append(
+                {
+                    "method": method,
+                    "route": route,
+                    "status": status,
+                    "success": success,
+                    "error": None,
+                }
+            )
             logger.info("  %s %s → %d %s", method, route, status, "✓" if success else "✗")
 
         overall_success = all(r["success"] for r in endpoint_results)
@@ -343,16 +384,17 @@ def _run_api_validation(
     return {
         "success": overall_success,
         "results": endpoint_results,
-        "error":   None if overall_success else "One or more endpoints returned non-2xx",
+        "error": None if overall_success else "One or more endpoints returned non-2xx",
     }
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
 
+
 def _venv_python(project_dir: Path) -> str:
     """Return path to venv Python if it exists, else system Python."""
     candidates = [
-        project_dir / ".venv" / "bin"     / "python",
+        project_dir / ".venv" / "bin" / "python",
         project_dir / ".venv" / "Scripts" / "python.exe",
     ]
     for c in candidates:

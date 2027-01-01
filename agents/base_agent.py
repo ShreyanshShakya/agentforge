@@ -4,10 +4,13 @@ Base class for all AgentForge agents.
 Handles Ollama calls, MD5 caching, and cache-control flags.
 """
 
-from ollama import chat
-import time
 import hashlib
 import logging
+import time
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FuturesTimeoutError
+
+from ollama import chat
 
 import config
 
@@ -30,9 +33,7 @@ class BaseAgent:
     # ── Cache helpers ──────────────────────────────────────────────────────────
 
     def _cache_path(self, task: str):
-        key = hashlib.md5(
-            f"{self.system_prompt}{task}".encode("utf-8")
-        ).hexdigest()
+        key = hashlib.md5(f"{self.system_prompt}{task}".encode("utf-8")).hexdigest()
         safe_name = self.name.replace(" ", "_")
         config.CACHE_DIR.mkdir(parents=True, exist_ok=True)
         return config.CACHE_DIR / f"{safe_name}_{key}.txt"
@@ -45,7 +46,10 @@ class BaseAgent:
         return None
 
     def _save_cache(self, task: str, content: str):
-        self._cache_path(task).write_text(content, encoding="utf-8")
+        try:
+            self._cache_path(task).write_text(content, encoding="utf-8")
+        except OSError as exc:
+            logger.error("Failed to write cache for %s: %s", self.name, exc)
 
     def clear_cache(self):
         """Delete all cached responses for this agent."""
@@ -75,14 +79,24 @@ class BaseAgent:
         logger.info("%s: calling LLM (model=%s)", self.name, self.model)
         start = time.time()
 
-        response = chat(
-            model=self.model,
-            messages=[
-                {"role": "system", "content": self.system_prompt},
-                {"role": "user",   "content": task},
-            ],
-            options={"num_predict": self.num_predict},
-        )
+        try:
+            with ThreadPoolExecutor() as executor:
+                future = executor.submit(
+                    chat,
+                    model=self.model,
+                    messages=[
+                        {"role": "system", "content": self.system_prompt},
+                        {"role": "user", "content": task},
+                    ],
+                    options={"num_predict": self.num_predict},
+                )
+                response = future.result(timeout=120)
+        except FuturesTimeoutError:
+            logger.error("%s: LLM call timed out after 120s", self.name)
+            raise
+        except Exception as exc:
+            logger.error("%s: LLM call failed: %s", self.name, exc)
+            raise
 
         elapsed = time.time() - start
         logger.info("%s: completed in %.2fs", self.name, elapsed)

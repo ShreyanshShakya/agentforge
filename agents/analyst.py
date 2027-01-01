@@ -1,9 +1,17 @@
-from agents.base_agent import BaseAgent
+from typing import Optional
+
 import config
+from agents.base_agent import BaseAgent
 
 
 class AnalystAgent(BaseAgent):
-    def __init__(self, model: str = None):
+    """Produces a requirements analysis from the user's task description.
+
+    Outputs objectives, functional requirements, non-functional requirements,
+    and constraints without discussing architecture.
+    """
+
+    def __init__(self, model: Optional[str] = None):
         super().__init__(
             name="Analyst",
             model=model or config.DEFAULT_PLANNER_MODEL,

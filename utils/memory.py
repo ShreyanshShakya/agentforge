@@ -3,14 +3,15 @@ utils/memory.py
 Long-term project memory with vector embeddings for cross-run learning.
 """
 
-import json
-import time
 import hashlib
+import json
 import logging
+import threading
+import time
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional, Any, Tuple
-from dataclasses import dataclass, asdict, field
-from datetime import datetime, timedelta
+from typing import Any, Dict, List, Optional, Tuple
 
 import config
 
@@ -20,6 +21,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class MemoryEntry:
     """A single memory entry with embedding."""
+
     id: str
     timestamp: float
     project_id: str
@@ -49,6 +51,7 @@ class MemoryStore:
         self.memory_file = config.MEMORY_DIR / f"{self.project_id}.jsonl"
         self.index_file = config.MEMORY_DIR / f"{self.project_id}_index.json"
         self.entries: Dict[str, MemoryEntry] = {}
+        self._lock = threading.RLock()
         self._load()
 
     def _generate_project_id(self) -> str:
@@ -56,36 +59,42 @@ class MemoryStore:
 
     def _load(self):
         """Load memory entries from disk."""
-        if self.memory_file.exists():
-            with open(self.memory_file, "r", encoding="utf-8") as f:
-                for line in f:
-                    line = line.strip()
-                    if not line:
-                        continue
-                    try:
-                        data = json.loads(line)
-                        entry = MemoryEntry.from_dict(data)
-                        self.entries[entry.id] = entry
-                    except json.JSONDecodeError:
-                        continue
-        logger.info("Loaded %d memory entries for project %s", len(self.entries), self.project_id)
+        with self._lock:
+            if self.memory_file.exists():
+                with open(self.memory_file, "r", encoding="utf-8") as f:
+                    for line in f:
+                        line = line.strip()
+                        if not line:
+                            continue
+                        try:
+                            data = json.loads(line)
+                            entry = MemoryEntry.from_dict(data)
+                            self.entries[entry.id] = entry
+                        except json.JSONDecodeError:
+                            continue
+            logger.info(
+                "Loaded %d memory entries for project %s",
+                len(self.entries),
+                self.project_id,
+            )
 
-        # Cleanup old entries
-        self._cleanup_old_entries()
+            # Cleanup old entries
+            self._cleanup_old_entries()
 
     def _save(self):
         """Save all entries to disk (append-only for durability)."""
-        with open(self.memory_file, "w", encoding="utf-8") as f:
-            for entry in self.entries.values():
-                f.write(json.dumps(entry.to_dict()) + "\n")
-        # Save index
-        index = {
-            "project_id": self.project_id,
-            "entry_count": len(self.entries),
-            "categories": list(set(e.category for e in self.entries.values())),
-            "updated": time.time(),
-        }
-        self.index_file.write_text(json.dumps(index, indent=2), encoding="utf-8")
+        with self._lock:
+            with open(self.memory_file, "w", encoding="utf-8") as f:
+                for entry in self.entries.values():
+                    f.write(json.dumps(entry.to_dict()) + "\n")
+            # Save index
+            index = {
+                "project_id": self.project_id,
+                "entry_count": len(self.entries),
+                "categories": list(set(e.category for e in self.entries.values())),
+                "updated": time.time(),
+            }
+            self.index_file.write_text(json.dumps(index, indent=2), encoding="utf-8")
 
     def _cleanup_old_entries(self):
         """Remove entries older than TTL and enforce max entries."""
@@ -93,10 +102,7 @@ class MemoryStore:
             return
 
         cutoff = time.time() - (config.MEMORY_TTL_DAYS * 86400)
-        to_remove = [
-            eid for eid, entry in self.entries.items()
-            if entry.timestamp < cutoff
-        ]
+        to_remove = [eid for eid, entry in self.entries.items() if entry.timestamp < cutoff]
         for eid in to_remove:
             del self.entries[eid]
 
@@ -105,9 +111,9 @@ class MemoryStore:
             sorted_entries = sorted(
                 self.entries.items(),
                 key=lambda x: x[1].last_accessed or x[1].timestamp,
-                reverse=True
+                reverse=True,
             )
-            self.entries = dict(sorted_entries[:config.MEMORY_MAX_ENTRIES])
+            self.entries = dict(sorted_entries[: config.MEMORY_MAX_ENTRIES])
 
         if to_remove or len(self.entries) > config.MEMORY_MAX_ENTRIES:
             self._save()
@@ -116,6 +122,7 @@ class MemoryStore:
         """Get embedding vector for text using Ollama."""
         try:
             from ollama import embeddings
+
             response = embeddings(model=config.MEMORY_EMBEDDINGS_MODEL, prompt=text)
             return response.get("embedding", [])
         except Exception as e:
@@ -138,74 +145,80 @@ class MemoryStore:
         category: str,
         content: str,
         metadata: Dict[str, Any] = None,
-        embedding: List[float] = None
+        embedding: List[float] = None,
     ) -> str:
         """Add a new memory entry."""
-        entry_id = hashlib.md5(f"{self.project_id}{category}{content}{time.time()}".encode()).hexdigest()[:16]
+        with self._lock:
+            entry_id = hashlib.md5(
+                f"{self.project_id}{category}{content}{time.time()}".encode()
+            ).hexdigest()[:16]
 
-        if embedding is None:
-            embedding = self._get_embedding(content)
+            if embedding is None:
+                embedding = self._get_embedding(content)
 
-        entry = MemoryEntry(
-            id=entry_id,
-            timestamp=time.time(),
-            project_id=self.project_id,
-            category=category,
-            content=content,
-            metadata=metadata or {},
-            embedding=embedding,
-        )
+            entry = MemoryEntry(
+                id=entry_id,
+                timestamp=time.time(),
+                project_id=self.project_id,
+                category=category,
+                content=content,
+                metadata=metadata or {},
+                embedding=embedding,
+            )
 
-        self.entries[entry_id] = entry
+            self.entries[entry_id] = entry
 
-        if config.MEMORY_AUTO_SAVE:
-            self._save()
+            if config.MEMORY_AUTO_SAVE:
+                self._save()
 
-        logger.debug("Added memory entry: %s (%s)", entry_id, category)
-        return entry_id
+            logger.debug("Added memory entry: %s (%s)", entry_id, category)
+            return entry_id
 
     def search(
         self,
         query: str,
         category: str = None,
         top_k: int = 5,
-        min_similarity: float = None
+        min_similarity: float = None,
     ) -> List[Tuple[MemoryEntry, float]]:
         """Search memory by semantic similarity."""
-        if not self.entries:
-            return []
+        with self._lock:
+            if not self.entries:
+                return []
 
-        query_embedding = self._get_embedding(query)
-        if not query_embedding:
-            # Fallback to keyword search
-            return self._keyword_search(query, category, top_k)
+            query_embedding = self._get_embedding(query)
+            if not query_embedding:
+                # Fallback to keyword search
+                return self._keyword_search(query, category, top_k)
 
-        min_sim = min_similarity or config.MEMORY_SIMILARITY_THRESHOLD
-        results = []
+            min_sim = min_similarity or config.MEMORY_SIMILARITY_THRESHOLD
+            results = []
 
-        for entry in self.entries.values():
-            if category and entry.category != category:
-                continue
-            if not entry.embedding:
-                continue
+            for entry in self.entries.values():
+                if category and entry.category != category:
+                    continue
+                if not entry.embedding:
+                    continue
 
-            similarity = self._cosine_similarity(query_embedding, entry.embedding)
-            if similarity >= min_sim:
-                results.append((entry, similarity))
+                similarity = self._cosine_similarity(query_embedding, entry.embedding)
+                if similarity >= min_sim:
+                    results.append((entry, similarity))
 
-        results.sort(key=lambda x: x[1], reverse=True)
+            results.sort(key=lambda x: x[1], reverse=True)
 
-        # Update access stats
-        for entry, _ in results[:top_k]:
-            entry.access_count += 1
-            entry.last_accessed = time.time()
+            # Update access stats
+            for entry, _ in results[:top_k]:
+                entry.access_count += 1
+                entry.last_accessed = time.time()
 
-        if config.MEMORY_AUTO_SAVE:
-            self._save()
+            if config.MEMORY_AUTO_SAVE:
+                self._save()
 
-        return results[:top_k]
+            return results[:top_k]
 
-    def _keyword_search(self, query: str, category: str, top_k: int) -> List[Tuple[MemoryEntry, float]]:
+    def _keyword_search(
+        self, query: str, category: str, top_k: int
+    ) -> List[Tuple[MemoryEntry, float]]:
         """Fallback keyword-based search."""
         query_terms = set(query.lower().split())
         results = []
@@ -238,7 +251,13 @@ class MemoryStore:
     def get_context_for_task(self, task: str, max_entries: int = 20) -> str:
         """Build a context string from relevant memories for a task."""
         # Search across key categories
-        categories = ["decision", "architecture", "code_pattern", "error_fix", "requirement"]
+        categories = [
+            "decision",
+            "architecture",
+            "code_pattern",
+            "error_fix",
+            "requirement",
+        ]
         all_results = []
 
         for cat in categories:
@@ -302,14 +321,16 @@ class MemoryStore:
 
 # Global memory store instance (lazy initialization)
 _memory_store: Optional[MemoryStore] = None
+_memory_store_lock = threading.Lock()
 
 
 def get_memory_store(project_id: str = None) -> MemoryStore:
     """Get or create the global memory store."""
     global _memory_store
-    if _memory_store is None or (project_id and _memory_store.project_id != project_id):
-        _memory_store = MemoryStore(project_id)
-    return _memory_store
+    with _memory_store_lock:
+        if _memory_store is None or (project_id and _memory_store.project_id != project_id):
+            _memory_store = MemoryStore(project_id)
+        return _memory_store
 
 
 def remember_decision(project_id: str, decision: str, rationale: str, context: str = "") -> str:
@@ -318,7 +339,7 @@ def remember_decision(project_id: str, decision: str, rationale: str, context: s
     return store.add(
         category="decision",
         content=f"Decision: {decision}\nRationale: {rationale}\nContext: {context}",
-        metadata={"type": "decision", "decision": decision, "rationale": rationale}
+        metadata={"type": "decision", "decision": decision, "rationale": rationale},
     )
 
 
@@ -328,7 +349,7 @@ def remember_code_pattern(project_id: str, pattern: str, language: str, descript
     return store.add(
         category="code_pattern",
         content=f"Language: {language}\nPattern: {pattern}\nDescription: {description}",
-        metadata={"type": "code_pattern", "language": language}
+        metadata={"type": "code_pattern", "language": language},
     )
 
 
@@ -338,7 +359,7 @@ def remember_error_fix(project_id: str, error: str, fix: str, file_path: str = "
     return store.add(
         category="error_fix",
         content=f"Error: {error}\nFix: {fix}\nFile: {file_path}",
-        metadata={"type": "error_fix", "file": file_path}
+        metadata={"type": "error_fix", "file": file_path},
     )
 
 
@@ -348,7 +369,7 @@ def remember_architecture(project_id: str, architecture: str, components: List[s
     return store.add(
         category="architecture",
         content=f"Architecture: {architecture}\nComponents: {components or []}",
-        metadata={"type": "architecture", "components": components or []}
+        metadata={"type": "architecture", "components": components or []},
     )
 
 
@@ -358,7 +379,7 @@ def remember_requirement(project_id: str, requirement: str, priority: str = "med
     return store.add(
         category="requirement",
         content=f"Requirement: {requirement}\nPriority: {priority}",
-        metadata={"type": "requirement", "priority": priority}
+        metadata={"type": "requirement", "priority": priority},
     )
 
 

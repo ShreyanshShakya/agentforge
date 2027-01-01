@@ -3,18 +3,26 @@ agents/autonomous_agent.py
 Autonomous software engineering agent for continuous operation.
 """
 
-import time
 import logging
-from pathlib import Path
-from typing import Dict, List, Optional, Any, Callable
+import time
 from dataclasses import dataclass, field
 from enum import Enum
-from datetime import datetime
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional
 
 import config
 from agents.base_agent import BaseAgent
-from utils.memory import get_memory_store, recall_relevant, remember_decision, remember_error_fix, remember_code_pattern
-from utils.language import detect_language, get_language_config, get_language_agent_prompt
+from utils.language import (
+    detect_language,
+    get_language_agent_prompt,
+    get_language_config,
+)
+from utils.memory import (
+    get_memory_store,
+    recall_relevant,
+    remember_code_pattern,
+    remember_error_fix,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +38,7 @@ class GoalStatus(Enum):
 @dataclass
 class Goal:
     """A high-level goal for the autonomous agent."""
+
     id: str
     description: str
     status: GoalStatus = GoalStatus.PENDING
@@ -46,6 +55,7 @@ class Goal:
 @dataclass
 class Task:
     """A concrete task to execute."""
+
     id: str
     goal_id: str
     description: str
@@ -67,9 +77,9 @@ class AutonomousAgent:
     def __init__(
         self,
         project_dir: Path,
-        project_id: str = None,
-        max_iterations: int = None,
-        goal_timeout: int = None,
+        project_id: Optional[str] = None,
+        max_iterations: Optional[int] = None,
+        goal_timeout: Optional[int] = None,
     ):
         self.project_dir = project_dir
         self.project_id = project_id or f"auto_{int(time.time())}"
@@ -97,8 +107,11 @@ class AutonomousAgent:
         self.on_task_complete: Optional[Callable] = None
         self.on_error: Optional[Callable] = None
 
-        logger.info("AutonomousAgent initialized for project %s (language: %s)",
-                   self.project_id, self.language)
+        logger.info(
+            "AutonomousAgent initialized for project %s (language: %s)",
+            self.project_id,
+            self.language,
+        )
 
     def register_agent(self, name: str, agent: BaseAgent):
         """Register an agent for task execution."""
@@ -158,7 +171,6 @@ Return as JSON array of tasks.
 
     def _parse_tasks(self, response: str, goal_id: str) -> List[Task]:
         """Parse task list from planner response."""
-        import json
         from utils.json_parser import parse_json
 
         tasks = []
@@ -180,12 +192,14 @@ Return as JSON array of tasks.
         except Exception as e:
             logger.warning("Failed to parse tasks from response: %s", e)
             # Fallback: create a single generic task
-            tasks.append(Task(
-                id=f"{goal_id}_task_0",
-                goal_id=goal_id,
-                description=response[:500],
-                agent_type="coder",
-            ))
+            tasks.append(
+                Task(
+                    id=f"{goal_id}_task_0",
+                    goal_id=goal_id,
+                    description=response[:500],
+                    agent_type="coder",
+                )
+            )
 
         return tasks
 
@@ -193,7 +207,8 @@ Return as JSON array of tasks.
         """Get the next pending task, prioritized by goal priority."""
         # Find highest priority goal with pending tasks
         pending_goals = [
-            g for g in self.goals.values()
+            g
+            for g in self.goals.values()
             if g.status in (GoalStatus.PENDING, GoalStatus.IN_PROGRESS)
         ]
         if not pending_goals:
@@ -250,10 +265,7 @@ Execute this task and return the result.
             # Remember successful pattern
             if task.agent_type == "coder":
                 remember_code_pattern(
-                    self.project_id,
-                    result[:2000],
-                    self.language,
-                    task.description
+                    self.project_id, result[:2000], self.language, task.description
                 )
 
             if self.on_task_complete:
@@ -269,12 +281,7 @@ Execute this task and return the result.
             if task.attempts >= task.max_attempts:
                 task.status = GoalStatus.FAILED
                 # Remember error fix for future
-                remember_error_fix(
-                    self.project_id,
-                    str(e),
-                    f"Task: {task.description}",
-                    task.id
-                )
+                remember_error_fix(self.project_id, str(e), f"Task: {task.description}", task.id)
             else:
                 task.status = GoalStatus.PENDING  # Retry
 
@@ -289,7 +296,8 @@ Execute this task and return the result.
             return False
 
         all_complete = all(
-            self.tasks.get(tid, Task(id=tid, goal_id=goal.id, description="", agent_type="")).status == GoalStatus.COMPLETED
+            self.tasks.get(tid, Task(id=tid, goal_id=goal.id, description="", agent_type="")).status
+            == GoalStatus.COMPLETED
             for tid in goal.subtasks
         )
 
@@ -303,7 +311,8 @@ Execute this task and return the result.
 
         # Check if any task failed permanently
         any_failed = any(
-            self.tasks.get(tid, Task(id=tid, goal_id=goal.id, description="", agent_type="")).status == GoalStatus.FAILED
+            self.tasks.get(tid, Task(id=tid, goal_id=goal.id, description="", agent_type="")).status
+            == GoalStatus.FAILED
             for tid in goal.subtasks
         )
 
@@ -342,13 +351,14 @@ Return JSON with "goals" array of {{"description": "...", "priority": 1-10, "tag
         try:
             response = self.agents["analyst"].run(prompt, use_cache=False)
             from utils.json_parser import parse_json
+
             parsed = parse_json(response)
             new_goal_ids = []
             for goal_data in parsed.get("goals", []):
                 goal_id = self.add_goal(
                     goal_data.get("description", ""),
                     goal_data.get("priority", 5),
-                    goal_data.get("tags", [])
+                    goal_data.get("tags", []),
                 )
                 new_goal_ids.append(goal_id)
             return new_goal_ids
@@ -399,7 +409,11 @@ Return JSON with "goals" array of {{"description": "...", "priority": 1-10, "tag
                 self.idle_cycles = 0
 
         # Check if done
-        active_goals = [g for g in self.goals.values() if g.status in (GoalStatus.PENDING, GoalStatus.IN_PROGRESS)]
+        active_goals = [
+            g
+            for g in self.goals.values()
+            if g.status in (GoalStatus.PENDING, GoalStatus.IN_PROGRESS)
+        ]
         if not active_goals:
             logger.info("All goals completed")
             return False
@@ -431,10 +445,14 @@ Return JSON with "goals" array of {{"description": "...", "priority": 1-10, "tag
             "project_id": self.project_id,
             "iterations": self.iteration,
             "goals_total": len(self.goals),
-            "goals_completed": len([g for g in self.goals.values() if g.status == GoalStatus.COMPLETED]),
+            "goals_completed": len(
+                [g for g in self.goals.values() if g.status == GoalStatus.COMPLETED]
+            ),
             "goals_failed": len([g for g in self.goals.values() if g.status == GoalStatus.FAILED]),
             "tasks_total": len(self.tasks),
-            "tasks_completed": len([t for t in self.tasks.values() if t.status == GoalStatus.COMPLETED]),
+            "tasks_completed": len(
+                [t for t in self.tasks.values() if t.status == GoalStatus.COMPLETED]
+            ),
             "tasks_failed": len([t for t in self.tasks.values() if t.status == GoalStatus.FAILED]),
         }
 
@@ -451,11 +469,23 @@ Return JSON with "goals" array of {{"description": "...", "priority": 1-10, "tag
             "iteration": self.iteration,
             "idle_cycles": self.idle_cycles,
             "running": self.running,
-            "goals": {gid: {"description": g.description, "status": g.status.value, "priority": g.priority}
-                      for gid, g in self.goals.items()},
-            "tasks_pending": len([t for t in self.tasks.values() if t.status == GoalStatus.PENDING]),
-            "tasks_in_progress": len([t for t in self.tasks.values() if t.status == GoalStatus.IN_PROGRESS]),
-            "tasks_completed": len([t for t in self.tasks.values() if t.status == GoalStatus.COMPLETED]),
+            "goals": {
+                gid: {
+                    "description": g.description,
+                    "status": g.status.value,
+                    "priority": g.priority,
+                }
+                for gid, g in self.goals.items()
+            },
+            "tasks_pending": len(
+                [t for t in self.tasks.values() if t.status == GoalStatus.PENDING]
+            ),
+            "tasks_in_progress": len(
+                [t for t in self.tasks.values() if t.status == GoalStatus.IN_PROGRESS]
+            ),
+            "tasks_completed": len(
+                [t for t in self.tasks.values() if t.status == GoalStatus.COMPLETED]
+            ),
             "tasks_failed": len([t for t in self.tasks.values() if t.status == GoalStatus.FAILED]),
             "memory_stats": self.memory.stats(),
         }

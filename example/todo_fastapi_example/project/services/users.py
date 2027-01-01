@@ -19,11 +19,10 @@ class UserService:
     def login_user(self, user_data: User) -> dict:
         # Logic to authenticate user and return JWT token
         try:
-            # Simulate user authentication
-            if user_data.username == "admin" and user_data.password == "password":
-                return {"message": "Login successful", "token": "fake-jwt-token"}
-            else:
-                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
+            # Authentication must be implemented against a proper user store
+            # with hashed passwords (e.g., bcrypt/argon2). Hardcoded credentials
+            # are removed for security.
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication not implemented")
         except Exception as e:
             raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
 ```

@@ -1,9 +1,17 @@
-from agents.base_agent import BaseAgent
+from typing import Optional
+
 import config
+from agents.base_agent import BaseAgent
 
 
 class CoderAgent(BaseAgent):
-    def __init__(self, model: str = None):
+    """Generates code files based on the consensus specification and file plan.
+
+    Uses the coder model to produce Python source code for individual files,
+    following the project structure and system specification.
+    """
+
+    def __init__(self, model: Optional[str] = None):
         super().__init__(
             name="Coder",
             model=model or config.DEFAULT_CODER_MODEL,

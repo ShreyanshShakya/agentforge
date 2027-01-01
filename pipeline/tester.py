@@ -3,20 +3,30 @@ pipeline/tester.py
 Handles import validation, test generation, and pytest execution for a single file.
 """
 
-import subprocess
-import logging
 import ast
+import logging
 import re
+import subprocess
 from pathlib import Path
 
 import config
 from pipeline.benchmark_test_hardening import (
     boundary_case_guidance as _boundary_case_guidance,
-    public_source_symbols as _public_source_symbols,
-    invalid_source_imports as _invalid_source_imports,
+)
+from pipeline.benchmark_test_hardening import (
     invalid_api_redefinitions as _invalid_api_redefinitions,
+)
+from pipeline.benchmark_test_hardening import (
     invalid_parametrize_contract as _invalid_parametrize_contract,
+)
+from pipeline.benchmark_test_hardening import (
+    invalid_source_imports as _invalid_source_imports,
+)
+from pipeline.benchmark_test_hardening import (
     oracle_correct_literal_expectations as _oracle_correct_literal_expectations,
+)
+from pipeline.benchmark_test_hardening import (
+    public_source_symbols as _public_source_symbols,
 )
 from utils.cleaner import strip_markdown
 
@@ -38,7 +48,8 @@ def _ensure_source_symbol_import(code: str, path: str, validated_code: str) -> s
     try:
         tree = ast.parse(validated_code)
         symbols = [
-            node.name for node in tree.body
+            node.name
+            for node in tree.body
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
             and not node.name.startswith("_")
         ]
@@ -52,9 +63,9 @@ def _ensure_source_symbol_import(code: str, path: str, validated_code: str) -> s
         insert_at = 1 if lines and lines[0].strip() == "import pytest" else 0
         lines.insert(insert_at, import_line + "\n")
         return "".join(lines)
-    except (SyntaxError, ValueError):
+    except (SyntaxError, ValueError) as exc:
+        logger.warning("AST parse failed for %s: %s", path, exc)
         return code
-
 
 
 def _strip_unrequested_output_capture(code: str, specification: str) -> str:
@@ -67,8 +78,11 @@ def _strip_unrequested_output_capture(code: str, specification: str) -> str:
     cleaned = []
     i = 0
     while i < len(lines):
-        if (lines[i].strip() == "@pytest.fixture" and i + 1 < len(lines)
-                and re.match(r"def\s+capsys\s*\(", lines[i + 1].strip())):
+        if (
+            lines[i].strip() == "@pytest.fixture"
+            and i + 1 < len(lines)
+            and re.match(r"def\s+capsys\s*\(", lines[i + 1].strip())
+        ):
             i += 2
             while i < len(lines):
                 line = lines[i]
@@ -86,20 +100,26 @@ def _strip_unrequested_output_capture(code: str, specification: str) -> str:
     code = re.sub(r"(?m)^\s*capsys\.[^\n]*\n", "", code)
     return code
 
+
 def _is_placeholder_test_suite(test_file_path: Path) -> bool:
     """Return True for the explicit passing placeholder used by legacy fallbacks."""
     try:
         code = test_file_path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return True
-    return "Auto-generated placeholder" in code or re.search(r"(?m)^\s*def\s+test_placeholder\s*\(", code) is not None
+    return (
+        "Auto-generated placeholder" in code
+        or re.search(r"(?m)^\s*def\s+test_placeholder\s*\(", code) is not None
+    )
 
 
 def _collect_test_suite(test_file_path: Path) -> dict:
     """Collect pytest tests without executing them; zero collection is not validation."""
     result = subprocess.run(
         ["python", "-m", "pytest", str(test_file_path), "--collect-only", "-q"],
-        capture_output=True, text=True, cwd=str(config.PROJECT_DIR),
+        capture_output=True,
+        text=True,
+        cwd=str(config.PROJECT_DIR),
         timeout=config.SUBPROCESS_TIMEOUT,
     )
     output = (result.stdout or "") + "\n" + (result.stderr or "")
@@ -169,8 +189,12 @@ def run_test_pipeline(
     if not test_file_path.exists():
         logger.info("Generating tests for: %s", path)
         test_code = _generate_test_code(
-            path, test_contract_code, context_structure,
-            consensus_output, description, test_generator,
+            path,
+            test_contract_code,
+            context_structure,
+            consensus_output,
+            description,
+            test_generator,
             use_cache=False if force_regenerate_tests else use_cache,
         )
         test_file_path.write_text(test_code, encoding="utf-8")
@@ -178,8 +202,13 @@ def run_test_pipeline(
 
     # ── Validate test file syntax; auto-repair if broken ──────────────────────
     test_file_path = _ensure_test_syntax(
-        test_file_path, path, test_contract_code, context_structure,
-        consensus_output, description, test_generator,
+        test_file_path,
+        path,
+        test_contract_code,
+        context_structure,
+        consensus_output,
+        description,
+        test_generator,
     )
 
     # ── Optional trusted-oracle gate ───────────────────────────────────────────
@@ -198,23 +227,53 @@ def run_test_pipeline(
             full_path.write_text(oracle_code, encoding="utf-8")
             if _is_placeholder_test_suite(test_file_path):
                 if isinstance(diagnostics, list):
-                    diagnostics.append({"path": path, "status": "no_meaningful_tests", "reason": "placeholder_test_suite"})
+                    diagnostics.append(
+                        {
+                            "path": path,
+                            "status": "no_meaningful_tests",
+                            "reason": "placeholder_test_suite",
+                        }
+                    )
                 return True, None, None
             collection = _collect_test_suite(test_file_path)
             if collection["collected"] < 1:
-                status = "test_collection_error" if collection["returncode"] != 0 else "no_meaningful_tests"
-                reason = "pytest_collection_failed" if collection["returncode"] != 0 else "zero_tests_collected"
+                status = (
+                    "test_collection_error"
+                    if collection["returncode"] != 0
+                    else "no_meaningful_tests"
+                )
+                reason = (
+                    "pytest_collection_failed"
+                    if collection["returncode"] != 0
+                    else "zero_tests_collected"
+                )
                 if isinstance(diagnostics, list):
-                    diagnostics.append({"path": path, "status": status, "reason": reason, "output": collection["output"][-4000:]})
+                    diagnostics.append(
+                        {
+                            "path": path,
+                            "status": status,
+                            "reason": reason,
+                            "output": collection["output"][-4000:],
+                        }
+                    )
                 return True, None, None
             oracle_result = subprocess.run(
                 ["python", "-m", "pytest", str(test_file_path), "-v", "--tb=short"],
-                capture_output=True, text=True, cwd=str(config.PROJECT_DIR),
+                capture_output=True,
+                text=True,
+                cwd=str(config.PROJECT_DIR),
                 timeout=config.SUBPROCESS_TIMEOUT,
             )
         except subprocess.TimeoutExpired as exc:
             if isinstance(diagnostics, list):
-                diagnostics.append({"path": path, "status": "oracle_timeout", "timeout_seconds": config.SUBPROCESS_TIMEOUT, "output": str(exc)[:4000]})
+                diagnostics.append(
+                    {
+                        "path": path,
+                        "status": "oracle_timeout",
+                        "timeout_seconds": config.SUBPROCESS_TIMEOUT,
+                        "output": str(exc)[:4000],
+                    }
+                )
             logger.warning("Trusted oracle timed out for %s; suppressing repair trigger", path)
             return True, None, None
         finally:
@@ -222,11 +281,27 @@ def run_test_pipeline(
         if oracle_result.returncode != 0:
             detail = (oracle_result.stdout + "\n" + oracle_result.stderr)[-12000:]
             if isinstance(diagnostics, list):
-                diagnostics.append({"path": path, "status": "rejected_unreliable_tests", "oracle_exit_code": oracle_result.returncode, "output": detail})
-            logger.warning("Generated tests rejected by trusted oracle for %s; suppressing repair trigger", path)
+                diagnostics.append(
+                    {
+                        "path": path,
+                        "status": "rejected_unreliable_tests",
+                        "oracle_exit_code": oracle_result.returncode,
+                        "output": detail,
+                    }
+                )
+            logger.warning(
+                "Generated tests rejected by trusted oracle for %s; suppressing repair trigger",
+                path,
+            )
             return True, None, None
         if isinstance(diagnostics, list):
-            diagnostics.append({"path": path, "status": "oracle_validated", "collected_tests": collection["collected"]})
+            diagnostics.append(
+                {
+                    "path": path,
+                    "status": "oracle_validated",
+                    "collected_tests": collection["collected"],
+                }
+            )
 
     # ── Run pytest against candidate ───────────────────────────────────────────
     logger.info("Running pytest: %s", test_file_path.name)
@@ -239,9 +314,22 @@ def run_test_pipeline(
     )
 
     if result.returncode != 0:
+        # Sanitize output: do not leak source code or file paths to callers
+        stderr_lines = (result.stderr or "").splitlines()
+        stdout_lines = (result.stdout or "").splitlines()
+        # Keep only summary lines (pass/fail counts, error counts)
+        summary_lines = [
+            line
+            for line in stderr_lines + stdout_lines
+            if "passed" in line.lower()
+            or "failed" in line.lower()
+            or "error" in line.lower()
+            or "=== " in line
+        ]
+        summary = "\n".join(summary_lines[:10]) if summary_lines else "pytest failure (no summary)"
         return (
             False,
-            f"Pytest Execution Failed:\n{result.stderr}\n{result.stdout}",
+            f"Pytest Execution Failed:\n{summary}",
             "PYTEST_FAILURE",
         )
 
@@ -250,8 +338,13 @@ def run_test_pipeline(
 
 
 def _generate_test_code(
-    path, validated_code, context_structure,
-    consensus_output, description, test_generator, use_cache=True
+    path,
+    validated_code,
+    context_structure,
+    consensus_output,
+    description,
+    test_generator,
+    use_cache=True,
 ) -> str:
     """Generate tests and reject hallucinated imports from the source module."""
     base_prompt = (
@@ -285,14 +378,16 @@ def _generate_test_code(
         code = _ensure_pytest_import(code)
         invalid = _invalid_source_imports(code, path, validated_code)
         invalid.extend(_invalid_api_redefinitions(code, validated_code))
-        invalid.extend(_invalid_parametrize_contract(code, benchmark_mode=bool(getattr(config, "TEST_ORACLE_PATH", None))))
+        invalid.extend(
+            _invalid_parametrize_contract(
+                code, benchmark_mode=bool(getattr(config, "TEST_ORACLE_PATH", None))
+            )
+        )
         if not invalid:
             if getattr(config, "TEST_ORACLE_PATH", None):
                 code = _oracle_correct_literal_expectations(code, validated_code)
             code = _ensure_source_symbol_import(code, path, validated_code)
-            code = _strip_unrequested_output_capture(
-                code, f"{consensus_output}\n{description}"
-            )
+            code = _strip_unrequested_output_capture(code, f"{consensus_output}\n{description}")
             return code
         feedback = (
             "\n\nCONTRACT VIOLATION IN YOUR PREVIOUS TEST OUTPUT: "
@@ -303,7 +398,10 @@ def _generate_test_code(
         )
         logger.warning(
             "Rejected generated tests for %s; undefined source imports: %s (attempt %d/%d)",
-            path, invalid, attempt + 1, max_contract_attempts,
+            path,
+            invalid,
+            attempt + 1,
+            max_contract_attempts,
         )
 
     logger.warning("Test generator violated the source API contract for %s after retries", path)
@@ -317,8 +415,12 @@ def _generate_test_code(
 
 def _ensure_test_syntax(
     test_file_path: Path,
-    path, validated_code, context_structure,
-    consensus_output, description, test_generator,
+    path,
+    validated_code,
+    context_structure,
+    consensus_output,
+    description,
+    test_generator,
     max_repair_attempts: int = 3,
 ) -> Path:
     """
@@ -326,7 +428,7 @@ def _ensure_test_syntax(
     up to max_repair_attempts times until it is syntactically valid.
     Returns the (possibly unchanged) test_file_path.
     """
-    import py_compile, tempfile, os
+    import py_compile
 
     for attempt in range(max_repair_attempts):
         try:
@@ -335,13 +437,19 @@ def _ensure_test_syntax(
         except py_compile.PyCompileError as exc:
             logger.warning(
                 "Test file syntax error (attempt %d/%d): %s",
-                attempt + 1, max_repair_attempts, exc,
+                attempt + 1,
+                max_repair_attempts,
+                exc,
             )
             # Delete and regenerate
             test_file_path.unlink(missing_ok=True)
             test_code = _generate_test_code(
-                path, validated_code, context_structure,
-                consensus_output, description, test_generator,
+                path,
+                validated_code,
+                context_structure,
+                consensus_output,
+                description,
+                test_generator,
                 use_cache=False,
             )
             test_file_path.write_text(test_code, encoding="utf-8")
@@ -355,7 +463,6 @@ def _ensure_test_syntax(
             "Test file still broken after %d attempts — writing minimal placeholder.",
             max_repair_attempts,
         )
-        module = path.replace("/", ".").replace("\\", ".").removesuffix(".py")
         placeholder = (
             "import pytest\n\n"
             f"# Auto-generated placeholder — LLM failed to produce valid test code for {path}\n"

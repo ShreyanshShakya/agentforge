@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import config
 import pipeline.generator as generator
 import pipeline.tester as tester
@@ -30,7 +28,9 @@ def test_independent_acceptance_failure_enters_repair_path(tmp_path, monkeypatch
     source = tmp_path / "solution.py"
     source.write_text("def solve(): return 0\n", encoding="utf-8")
     monkeypatch.setattr(generator, "check_python_file", lambda _path: (True, None))
-    monkeypatch.setattr(generator, "run_test_pipeline", lambda *a, **k: (True, None, None))
+    monkeypatch.setattr(
+        generator, "run_test_pipeline", lambda *a, **k: (True, None, None)
+    )
     monkeypatch.setattr(
         config,
         "BENCHMARK_ACCEPTANCE_VALIDATOR",
@@ -42,8 +42,15 @@ def test_independent_acceptance_failure_enters_repair_path(tmp_path, monkeypatch
     )
     try:
         valid, error, error_type = generator._validate(
-            "solution.py", source.read_text(), "solution.py", source,
-            "spec", "description", None, None, False,
+            "solution.py",
+            source.read_text(),
+            "solution.py",
+            source,
+            "spec",
+            "description",
+            None,
+            None,
+            False,
         )
     finally:
         monkeypatch.delattr(config, "BENCHMARK_ACCEPTANCE_VALIDATOR", raising=False)
@@ -56,11 +63,20 @@ def test_no_benchmark_hook_preserves_normal_validation(tmp_path, monkeypatch):
     source = tmp_path / "solution.py"
     source.write_text("def solve(): return 1\n", encoding="utf-8")
     monkeypatch.setattr(generator, "check_python_file", lambda _path: (True, None))
-    monkeypatch.setattr(generator, "run_test_pipeline", lambda *a, **k: (True, None, None))
+    monkeypatch.setattr(
+        generator, "run_test_pipeline", lambda *a, **k: (True, None, None)
+    )
     monkeypatch.delattr(config, "BENCHMARK_ACCEPTANCE_VALIDATOR", raising=False)
     result = generator._validate(
-        "solution.py", source.read_text(), "solution.py", source,
-        "spec", "description", None, None, False,
+        "solution.py",
+        source.read_text(),
+        "solution.py",
+        source,
+        "spec",
+        "description",
+        None,
+        None,
+        False,
     )
     assert result == (True, None, None)
 
@@ -68,9 +84,10 @@ def test_no_benchmark_hook_preserves_normal_validation(tmp_path, monkeypatch):
 def test_rejects_imports_for_undefined_source_helpers():
     code = "from solution import find_missing_ranges, find_missing, find_range\n"
     source = "def find_missing_ranges(nums, lower, upper):\n    return []\n"
-    assert tester._invalid_source_imports(
-        code, "solution.py", source
-    ) == ["solution.find_missing", "solution.find_range"]
+    assert tester._invalid_source_imports(code, "solution.py", source) == [
+        "solution.find_missing",
+        "solution.find_range",
+    ]
 
 
 def test_test_generation_retries_with_public_api_feedback():
@@ -96,10 +113,17 @@ def test_test_generation_retries_with_public_api_feedback():
             )
 
     fake = FakeGenerator()
-    source = "def find_missing_ranges(nums, lower, upper):\n    return [[lower, upper]]\n"
+    source = (
+        "def find_missing_ranges(nums, lower, upper):\n    return [[lower, upper]]\n"
+    )
     generated = tester._generate_test_code(
-        "solution.py", source, "solution.py", "Return inclusive ranges.",
-        "find missing ranges", fake, use_cache=True,
+        "solution.py",
+        source,
+        "solution.py",
+        "Return inclusive ranges.",
+        "find missing ranges",
+        fake,
+        use_cache=True,
     )
     assert len(fake.prompts) == 2
     assert "solution.find_missing are NOT defined" in fake.prompts[1]

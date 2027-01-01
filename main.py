@@ -16,7 +16,6 @@ v1.0 Features:
 """
 
 import argparse
-import asyncio
 import json
 import logging
 import shutil
@@ -26,31 +25,27 @@ from datetime import datetime
 from pathlib import Path
 
 import config
-from config import AVAILABLE_MODELS
-
-from agents.analyst       import AnalystAgent
-from agents.architect     import ArchitectAgent
-from agents.critic        import CriticAgent
-from agents.planner       import PlannerAgent
-from agents.consensus     import ConsensusAgent
-from agents.file_planner  import FilePlannerAgent
-from agents.coder         import CoderAgent
-from agents.fixer         import FixerAgent
-from agents.import_validator import ImportValidatorAgent
-from agents.test_generator   import TestGeneratorAgent
+from agents.analyst import AnalystAgent
+from agents.architect import ArchitectAgent
 from agents.autonomous_agent import AutonomousAgent
-from agents.polyglot_file_planner import PolyglotFilePlanner
-
-from utils.json_parser import parse_json
-from utils.memory import get_memory_store, recall_relevant
-from utils.language import detect_language
-from config import SUPPORTED_LANGUAGES
-from pipeline.generator import generate_all_files
-from pipeline.integration import run_integration_phase, format_integration_report
+from agents.coder import CoderAgent
+from agents.consensus import ConsensusAgent
+from agents.critic import CriticAgent
 from agents.dependency_agent import resolve_dependencies
-
+from agents.file_planner import FilePlannerAgent
+from agents.fixer import FixerAgent
+from agents.import_validator import ImportValidatorAgent
+from agents.planner import PlannerAgent
+from agents.polyglot_file_planner import PolyglotFilePlanner
+from agents.test_generator import TestGeneratorAgent
+from config import AVAILABLE_MODELS, SUPPORTED_LANGUAGES
+from pipeline.generator import generate_all_files
+from pipeline.integration import format_integration_report, run_integration_phase
+from utils.json_parser import parse_json
+from utils.memory import get_memory_store
 
 # ── Logging setup ──────────────────────────────────────────────────────────────
+
 
 def _setup_logging(level: str):
     logging.basicConfig(
@@ -61,6 +56,7 @@ def _setup_logging(level: str):
 
 
 # ── CLI ────────────────────────────────────────────────────────────────────────
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -76,7 +72,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     # Model selection
-    model_choices = AVAILABLE_MODELS
     parser.add_argument(
         "--planner-model",
         default=config.DEFAULT_PLANNER_MODEL,
@@ -238,19 +233,21 @@ def build_parser() -> argparse.ArgumentParser:
 
 # ── Pipeline ───────────────────────────────────────────────────────────────────
 
+
 def run_pipeline(args):
     logger = logging.getLogger("agentforge")
 
     # Override output dir if requested
     if args.output_dir:
         from pathlib import Path
-        config.OUTPUT_DIR  = Path(args.output_dir)
-        config.CACHE_DIR   = config.OUTPUT_DIR / "cache"
-        config.ERRORS_DIR  = config.OUTPUT_DIR / "errors"
+
+        config.OUTPUT_DIR = Path(args.output_dir)
+        config.CACHE_DIR = config.OUTPUT_DIR / "cache"
+        config.ERRORS_DIR = config.OUTPUT_DIR / "errors"
         config.PROJECT_DIR = config.OUTPUT_DIR / "project"
-        config.REPAIR_DIR  = config.OUTPUT_DIR / "repair_history"
-        config.SPEC_FILE       = config.OUTPUT_DIR / "specification.md"
-        config.FILE_PLAN_FILE  = config.OUTPUT_DIR / "file_plan.json"
+        config.REPAIR_DIR = config.OUTPUT_DIR / "repair_history"
+        config.SPEC_FILE = config.OUTPUT_DIR / "specification.md"
+        config.FILE_PLAN_FILE = config.OUTPUT_DIR / "file_plan.json"
 
     use_cache = not args.no_cache
 
@@ -261,22 +258,17 @@ def run_pipeline(args):
     logger.info("Planner model : %s", pm)
     logger.info("Coder model   : %s", cm)
 
-    analyst          = AnalystAgent(model=pm)
-    architect        = ArchitectAgent(model=pm)
-    critic           = CriticAgent(model=pm)
-    planner          = PlannerAgent(model=pm)
-    consensus        = ConsensusAgent(model=pm)
-    file_planner     = FilePlannerAgent(model=pm)
+    analyst = AnalystAgent(model=pm)
+    architect = ArchitectAgent(model=pm)
+    critic = CriticAgent(model=pm)
+    planner = PlannerAgent(model=pm)
+    consensus = ConsensusAgent(model=pm)
+    file_planner = FilePlannerAgent(model=pm)
     polyglot_planner = PolyglotFilePlanner(model=pm)
-    coder            = CoderAgent(model=cm)
-    fixer            = FixerAgent(model=cm)
+    coder = CoderAgent(model=cm)
+    fixer = FixerAgent(model=cm)
     import_validator = ImportValidatorAgent(model=cm)
-    test_generator   = TestGeneratorAgent(model=cm)
-
-    all_agents = [
-        analyst, architect, critic, planner, consensus, file_planner,
-        coder, fixer, import_validator, test_generator,
-    ]
+    test_generator = TestGeneratorAgent(model=cm)
 
     # ── Clear cache if requested ───────────────────────────────────────────────
     if args.clear_cache:
@@ -285,8 +277,13 @@ def run_pipeline(args):
             logger.info("Cache cleared: %s", config.CACHE_DIR)
 
     # ── Ensure output dirs exist ───────────────────────────────────────────────
-    for d in [config.OUTPUT_DIR, config.CACHE_DIR, config.PROJECT_DIR,
-              config.ERRORS_DIR, config.REPAIR_DIR]:
+    for d in [
+        config.OUTPUT_DIR,
+        config.CACHE_DIR,
+        config.PROJECT_DIR,
+        config.ERRORS_DIR,
+        config.REPAIR_DIR,
+    ]:
         d.mkdir(parents=True, exist_ok=True)
 
     task = args.task or args.initial_goal
@@ -297,32 +294,32 @@ def run_pipeline(args):
     logger.info("=== Phase 1: System Design ===")
 
     analysis = analyst.run(task, use_cache=use_cache)
-    logger.info("\n--- ANALYST ---\n%s", analysis)
+    logger.info("Analyst: analysis complete (%d chars)", len(analysis))
 
     architecture = architect.run(
         f"Requirements:\n{analysis}",
         use_cache=use_cache,
     )
-    logger.info("\n--- ARCHITECT ---\n%s", architecture)
+    logger.info("Architect: architecture complete (%d chars)", len(architecture))
 
     critique = critic.run(
         f"Requirements:\n{analysis}\n\nArchitecture:\n{architecture}",
         use_cache=use_cache,
     )
-    logger.info("\n--- CRITIC ---\n%s", critique)
+    logger.info("Critic: critique complete (%d chars)", len(critique))
 
     plan = planner.run(
         f"Requirements:\n{analysis}\n\nArchitecture:\n{architecture}\n\nCritique:\n{critique}",
         use_cache=use_cache,
     )
-    logger.info("\n--- PLANNER ---\n%s", plan)
+    logger.info("Planner: plan complete (%d chars)", len(plan))
 
     consensus_output = consensus.run(
         f"ANALYSIS:\n{analysis}\n\nARCHITECTURE:\n{architecture}\n\n"
         f"CRITIQUE:\n{critique}\n\nPLAN:\n{plan}",
         use_cache=use_cache,
     )
-    logger.info("\n--- CONSENSUS ---\n%s", consensus_output)
+    logger.info("Consensus: consensus complete (%d chars)", len(consensus_output))
 
     config.SPEC_FILE.write_text(consensus_output, encoding="utf-8")
     logger.info("Specification saved: %s", config.SPEC_FILE)
@@ -333,7 +330,7 @@ def run_pipeline(args):
         file_plan_dict = polyglot_planner.plan(
             consensus_output,
             language=args.language,
-            project_dir=str(config.PROJECT_DIR)
+            project_dir=str(config.PROJECT_DIR),
         )
         file_plan_raw = json.dumps(file_plan_dict)
         config.FILE_PLAN_FILE.write_text(file_plan_raw, encoding="utf-8")
@@ -343,10 +340,15 @@ def run_pipeline(args):
         parsed = None
         last_error = None
         for plan_attempt in range(2):
-            prompt = consensus_output if plan_attempt == 0 else (
-                consensus_output + "\n\nRETRY: Return compact valid JSON only, with a files array. "
-                "For this function-level task, use exactly one file: solution.py. "
-                "Do not include infrastructure or extra files."
+            prompt = (
+                consensus_output
+                if plan_attempt == 0
+                else (
+                    consensus_output
+                    + "\n\nRETRY: Return compact valid JSON only, with a files array. "
+                    "For this function-level task, use exactly one file: solution.py. "
+                    "Do not include infrastructure or extra files."
+                )
             )
             file_plan_raw = file_planner.run(prompt, use_cache=(use_cache and plan_attempt == 0))
             try:
@@ -367,7 +369,13 @@ def run_pipeline(args):
                 seen = set()
                 for item in files:
                     path = item.get("path") if isinstance(item, dict) else None
-                    if not isinstance(path, str) or not path or path.startswith("/") or ".." in Path(path).parts or path in seen:
+                    if (
+                        not isinstance(path, str)
+                        or not path
+                        or path.startswith("/")
+                        or ".." in Path(path).parts
+                        or path in seen
+                    ):
                         raise ValueError(f"invalid or duplicate file path: {path!r}")
                     if not isinstance(item.get("description"), str):
                         raise ValueError(f"missing description for {path}")
@@ -400,8 +408,8 @@ def run_pipeline(args):
     )
 
     # ── Summary ────────────────────────────────────────────────────────────────
-    passed  = [r for r in results if r["success"]]
-    failed  = [r for r in results if not r["success"]]
+    passed = [r for r in results if r["success"]]
+    failed = [r for r in results if not r["success"]]
 
     logger.info("\n=== Generation Summary ===")
     logger.info("Passed : %d", len(passed))
@@ -446,17 +454,23 @@ def run_autonomous(args):
 
     # Override output dir if requested
     if args.output_dir:
-        config.OUTPUT_DIR  = Path(args.output_dir)
-        config.CACHE_DIR   = config.OUTPUT_DIR / "cache"
-        config.ERRORS_DIR  = config.OUTPUT_DIR / "errors"
+        config.OUTPUT_DIR = Path(args.output_dir)
+        config.CACHE_DIR = config.OUTPUT_DIR / "cache"
+        config.ERRORS_DIR = config.OUTPUT_DIR / "errors"
         config.PROJECT_DIR = config.OUTPUT_DIR / "project"
-        config.REPAIR_DIR  = config.OUTPUT_DIR / "repair_history"
-        config.SPEC_FILE       = config.OUTPUT_DIR / "specification.md"
-        config.FILE_PLAN_FILE  = config.OUTPUT_DIR / "file_plan.json"
+        config.REPAIR_DIR = config.OUTPUT_DIR / "repair_history"
+        config.SPEC_FILE = config.OUTPUT_DIR / "specification.md"
+        config.FILE_PLAN_FILE = config.OUTPUT_DIR / "file_plan.json"
 
     # Ensure dirs exist
-    for d in [config.OUTPUT_DIR, config.CACHE_DIR, config.PROJECT_DIR,
-              config.ERRORS_DIR, config.REPAIR_DIR, config.MEMORY_DIR]:
+    for d in [
+        config.OUTPUT_DIR,
+        config.CACHE_DIR,
+        config.PROJECT_DIR,
+        config.ERRORS_DIR,
+        config.REPAIR_DIR,
+        config.MEMORY_DIR,
+    ]:
         d.mkdir(parents=True, exist_ok=True)
 
     # Determine project ID
@@ -470,16 +484,16 @@ def run_autonomous(args):
     logger.info("Coder model   : %s", cm)
     logger.info("Project ID    : %s", project_id)
 
-    analyst          = AnalystAgent(model=pm)
-    architect        = ArchitectAgent(model=pm)
-    critic           = CriticAgent(model=pm)
-    planner          = PlannerAgent(model=pm)
-    consensus        = ConsensusAgent(model=pm)
+    analyst = AnalystAgent(model=pm)
+    architect = ArchitectAgent(model=pm)
+    critic = CriticAgent(model=pm)
+    planner = PlannerAgent(model=pm)
+    consensus = ConsensusAgent(model=pm)
     polyglot_planner = PolyglotFilePlanner(model=pm)
-    coder            = CoderAgent(model=cm)
-    fixer            = FixerAgent(model=cm)
+    coder = CoderAgent(model=cm)
+    fixer = FixerAgent(model=cm)
     import_validator = ImportValidatorAgent(model=cm)
-    test_generator   = TestGeneratorAgent(model=cm)
+    test_generator = TestGeneratorAgent(model=cm)
 
     # Create autonomous agent
     auto_agent = AutonomousAgent(
@@ -550,19 +564,19 @@ def handle_memory_commands(args):
 
     if args.memory_stats:
         stats = store.stats()
-        print(f"\n=== Memory Statistics (Project: {project_id}) ===")
-        print(f"Total Entries    : {stats['total_entries']}")
-        print(f"Categories       : {stats['categories']}")
-        if stats['oldest']:
-            print(f"Oldest Entry     : {datetime.fromtimestamp(stats['oldest'])}")
-        if stats['newest']:
-            print(f"Newest Entry     : {datetime.fromtimestamp(stats['newest'])}")
+        logger.info("=== Memory Statistics (Project: %s) ===", project_id)
+        logger.info("Total Entries    : %d", stats["total_entries"])
+        logger.info("Categories       : %s", stats["categories"])
+        if stats["oldest"]:
+            logger.info("Oldest Entry     : %s", datetime.fromtimestamp(stats["oldest"]))
+        if stats["newest"]:
+            logger.info("Newest Entry     : %s", datetime.fromtimestamp(stats["newest"]))
         return
 
     if args.memory_export:
         export_path = Path(args.memory_export)
         store.export(export_path)
-        print(f"Memory exported to {export_path}")
+        logger.info("Memory exported to %s", export_path)
         return
 
     if args.memory_import:
@@ -571,45 +585,56 @@ def handle_memory_commands(args):
             logger.error("Import file not found: %s", import_path)
             sys.exit(1)
         store.import_memory(import_path)
-        print(f"Memory imported from {import_path}")
+        logger.info("Memory imported from %s", import_path)
         return
 
     if args.memory_clear:
         confirm = input(f"Clear all memory for project '{project_id}'? [y/N]: ")
-        if confirm.lower() == 'y':
+        if confirm.lower() == "y":
             store.entries.clear()
             store._save()
-            print("Memory cleared")
+            logger.info("Memory cleared")
         else:
-            print("Cancelled")
+            logger.info("Cancelled")
         return
 
 
 def handle_list_languages():
     """List supported languages."""
-    print("Supported Programming Languages:")
+    logger = logging.getLogger(__name__)
+    logger.info("Supported Programming Languages:")
     for lang, cfg in SUPPORTED_LANGUAGES.items():
         ext = ", ".join(cfg["extensions"])
-        print(f"  {lang:15} extensions: {ext}")
-        print(f"  {'':15} test: {cfg['test_pattern']}, framework: {cfg['test_framework']}")
-        print(f"  {'':15} package: {cfg['package_manager']}, config: {', '.join(cfg['config_files'])}")
-        print()
+        logger.info("  %-15s extensions: %s", lang, ext)
+        logger.info(
+            "  %-15s test: %s, framework: %s",
+            "",
+            cfg["test_pattern"],
+            cfg["test_framework"],
+        )
+        logger.info(
+            "  %-15s package: %s, config: %s",
+            "",
+            cfg["package_manager"],
+            ", ".join(cfg["config_files"]),
+        )
 
 
 # ── Entry point ────────────────────────────────────────────────────────────────
 
+
 def main():
     parser = build_parser()
-    args   = parser.parse_args()
+    args = parser.parse_args()
 
     _setup_logging(args.log_level)
     logger = logging.getLogger("agentforge")
 
     # Handle standalone commands that don't need a task
     if args.list_models:
-        print("Available models:")
+        logger.info("Available models:")
         for m in AVAILABLE_MODELS:
-            print(f"  {m}")
+            logger.info("  %s", m)
         sys.exit(0)
 
     if args.list_languages:
@@ -636,7 +661,9 @@ def main():
 
     # Standard pipeline mode
     if not args.task:
-        parser.error("A task description is required. Example:\n  python main.py \"Build a FastAPI Todo API\"")
+        parser.error(
+            'A task description is required. Example:\n  python main.py "Build a FastAPI Todo API"'
+        )
 
     try:
         run_pipeline(args)
@@ -649,7 +676,8 @@ def main():
 
 
 if __name__ == "__main__":
+    import json
     import time
     from datetime import datetime
-    import json
+
     main()

@@ -1,9 +1,17 @@
-from agents.base_agent import BaseAgent
+from typing import Optional
+
 import config
+from agents.base_agent import BaseAgent
 
 
 class PlannerAgent(BaseAgent):
-    def __init__(self, model: str = None):
+    """Decomposes the consensus specification into phased implementation tasks.
+
+    Outputs tasks with descriptions, dependencies, and deliverables across
+    multiple phases without discussing architecture or requirements.
+    """
+
+    def __init__(self, model: Optional[str] = None):
         super().__init__(
             name="Planner",
             model=model or config.DEFAULT_PLANNER_MODEL,

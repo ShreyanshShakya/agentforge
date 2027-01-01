@@ -1,9 +1,15 @@
-from agents.base_agent import BaseAgent
+from typing import Optional
+
 import config
+from agents.base_agent import BaseAgent
 
 
 class ConsensusAgent(BaseAgent):
-    def __init__(self, model: str = None):
+    """Synthesizes analysis, architecture, critique, and plan into a concise
+    technical specification that preserves the user's exact task scope.
+    """
+
+    def __init__(self, model: Optional[str] = None):
         super().__init__(
             name="Consensus",
             model=model or config.DEFAULT_PLANNER_MODEL,
