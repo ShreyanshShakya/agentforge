@@ -1,7 +1,7 @@
-from fastapi import Request, HTTPException
-from starlette.middleware.base import BaseHTTPMiddleware
 import redis.asyncio as redis
+from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
 
 
 class RateLimitingMiddleware(BaseHTTPMiddleware):

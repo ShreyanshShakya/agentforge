@@ -1,11 +1,11 @@
-from fastapi import FastAPI, Depends, HTTPException
-from sqlalchemy.orm import Session
-from app.auth.routers.login import authenticate_user
-from app.todos.routers.v1.todos import router as todos_router
-from app.search.queries import search_todos
-from app.notification.schemas import send_notification
 from app.admin.routers.admin import router as admin_router
-from app.database import get_db, create_tables
+from app.auth.routers.login import authenticate_user
+from app.database import create_tables, get_db
+from app.notification.schemas import send_notification
+from app.search.queries import search_todos
+from app.todos.routers.v1.todos import router as todos_router
+from fastapi import Depends, FastAPI, HTTPException
+from sqlalchemy.orm import Session
 
 app = FastAPI()
 

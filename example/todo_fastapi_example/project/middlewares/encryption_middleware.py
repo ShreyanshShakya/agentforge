@@ -1,5 +1,6 @@
-from pycryptodome.Cipher import AES
 import base64
+
+from pycryptodome.Cipher import AES
 
 
 class EncryptionMiddleware:

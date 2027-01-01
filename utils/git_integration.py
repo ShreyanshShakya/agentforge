@@ -3,12 +3,12 @@ utils/git_integration.py
 Git integration for committing and pushing generated code
 """
 
-import subprocess
 import logging
 import os
-from pathlib import Path
-from typing import Optional, List, Tuple
+import subprocess
 from dataclasses import dataclass
+from pathlib import Path
+from typing import List, Optional, Tuple
 
 import config
 
@@ -185,9 +185,7 @@ class GitIntegration:
 
         return status
 
-    def commit_all(
-        self, message: str = None, files: List[str] = None
-    ) -> Tuple[bool, str]:
+    def commit_all(self, message: str = None, files: List[str] = None) -> Tuple[bool, str]:
         """Stage and commit all changes"""
         if files:
             for f in files:
@@ -200,8 +198,7 @@ class GitIntegration:
                 return False, f"Failed to add files: {err}"
 
         commit_msg = (
-            message
-            or f"{self.git_config.commit_message_prefix}Auto-commit generated files"
+            message or f"{self.git_config.commit_message_prefix}Auto-commit generated files"
         )
         code, out, err = self._run_git(["commit", "-m", commit_msg])
         if code != 0:
@@ -241,9 +238,7 @@ class GitIntegration:
 
         return True, out
 
-    def create_branch(
-        self, branch_name: str, checkout: bool = True
-    ) -> Tuple[bool, str]:
+    def create_branch(self, branch_name: str, checkout: bool = True) -> Tuple[bool, str]:
         """Create and optionally checkout a new branch"""
         args = ["checkout", "-b", branch_name] if checkout else ["branch", branch_name]
         code, out, err = self._run_git(args)
@@ -268,9 +263,7 @@ class GitIntegration:
 
     def get_log(self, count: int = 10) -> List[dict]:
         """Get recent commit log"""
-        code, out, err = self._run_git(
-            ["log", f"-{count}", "--pretty=format:%H|%h|%an|%ae|%at|%s"]
-        )
+        code, out, err = self._run_git(["log", f"-{count}", "--pretty=format:%H|%h|%an|%ae|%at|%s"])
         if code != 0:
             return []
 
@@ -382,16 +375,11 @@ class GitAgentCallbacks:
     def on_task_complete(self, task):
         """Called when a task is completed"""
         self.iteration_count += 1
-        if (
-            self.commit_on_iteration
-            and self.iteration_count % self.commit_on_iteration == 0
-        ):
+        if self.commit_on_iteration and self.iteration_count % self.commit_on_iteration == 0:
             msg = f"{self.git.git_config.commit_message_prefix}Iteration {self.iteration_count}: completed task {task.id}"
             success, result = self.git.commit_all(msg)
             if success and "No changes" not in result:
-                logger.info(
-                    f"Auto-committed on iteration {self.iteration_count}: {result}"
-                )
+                logger.info(f"Auto-committed on iteration {self.iteration_count}: {result}")
                 if self.push_on_commit:
                     self.git.push()
 

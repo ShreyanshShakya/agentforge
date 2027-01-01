@@ -1,9 +1,16 @@
 from typing import Optional
-from agents.base_agent import BaseAgent
+
 import config
+from agents.base_agent import BaseAgent
 
 
 class FixerAgent(BaseAgent):
+    """Attempts to repair generated code that fails validation or testing.
+
+    Receives error output, project structure, and current code, then produces
+    corrected versions using the coder model.
+    """
+
     def __init__(self, model: Optional[str] = None):
         super().__init__(
             name="Fixer",

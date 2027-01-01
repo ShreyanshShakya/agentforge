@@ -4,19 +4,17 @@ Multi-language file planner that generates project structures for any supported 
 """
 
 import json
-from typing import Dict, Any, Optional
+from typing import Any, Dict, Optional
 
-from agents.base_agent import BaseAgent
 import config
+from agents.base_agent import BaseAgent
 from utils.language import detect_language, get_language_config
 
 
 class PolyglotFilePlannerAgent(BaseAgent):
     """File planner that supports multiple programming languages."""
 
-    def __init__(
-        self, model: Optional[str] = None, target_language: Optional[str] = None
-    ):
+    def __init__(self, model: Optional[str] = None, target_language: Optional[str] = None):
         super().__init__(
             name="Polyglot File Planner",
             model=model or config.DEFAULT_PLANNER_MODEL,
@@ -188,9 +186,7 @@ Generate the complete file plan as JSON.
                     pass
             raise ValueError(f"Failed to parse file plan JSON: {e}")
 
-    def _validate_and_enhance(
-        self, plan: Dict[str, Any], language: str
-    ) -> Dict[str, Any]:
+    def _validate_and_enhance(self, plan: Dict[str, Any], language: str) -> Dict[str, Any]:
         """Validate plan and add defaults."""
         lang_cfg = get_language_config(language)
 
@@ -322,14 +318,10 @@ Generate the complete file plan as JSON.
             return str(source.parent / test_name)
         elif language == "rust":
             if "src/" in source_path:
-                return source_path.replace("src/", "tests/").replace(
-                    source.name, test_name
-                )
+                return source_path.replace("src/", "tests/").replace(source.name, test_name)
             return f"tests/{test_name}"
         elif language == "java":
-            return source_path.replace("src/main/", "src/test/").replace(
-                source.name, test_name
-            )
+            return source_path.replace("src/main/", "src/test/").replace(source.name, test_name)
         elif language == "csharp":
             return f"tests/{test_name}"
 

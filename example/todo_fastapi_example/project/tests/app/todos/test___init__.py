@@ -1,5 +1,6 @@
-import pytest
 from unittest.mock import patch
+
+import pytest
 from app.todos.routers.v1.todos import router as todos_router
 from fastapi.testclient import TestClient
 

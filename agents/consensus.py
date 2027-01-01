@@ -1,9 +1,14 @@
 from typing import Optional
-from agents.base_agent import BaseAgent
+
 import config
+from agents.base_agent import BaseAgent
 
 
 class ConsensusAgent(BaseAgent):
+    """Synthesizes analysis, architecture, critique, and plan into a concise
+    technical specification that preserves the user's exact task scope.
+    """
+
     def __init__(self, model: Optional[str] = None):
         super().__init__(
             name="Consensus",

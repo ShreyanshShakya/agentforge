@@ -4,9 +4,9 @@ Dependency Resolution Agent — installs the generated project's requirements.tx
 into an isolated virtual environment inside PROJECT_DIR before tests run.
 """
 
+import logging
 import subprocess
 import sys
-import logging
 from pathlib import Path
 from typing import Optional
 
@@ -69,8 +69,7 @@ def resolve_dependencies(project_dir: Optional[Path] = None) -> tuple[bool, str 
 
     if result.returncode != 0:
         msg = (
-            f"pip install failed (exit {result.returncode}):\n"
-            f"{result.stderr}\n{result.stdout}"
+            f"pip install failed (exit {result.returncode}):\n" f"{result.stderr}\n{result.stdout}"
         )
         logger.error("DependencyAgent: %s", msg)
         return False, msg

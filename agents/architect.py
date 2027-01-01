@@ -1,9 +1,16 @@
 from typing import Optional
-from agents.base_agent import BaseAgent
+
 import config
+from agents.base_agent import BaseAgent
 
 
 class ArchitectAgent(BaseAgent):
+    """Produces a software architecture design from the requirements analysis.
+
+    Outputs system architecture, major components, technology stack, and data
+    flow without rewriting requirements or creating implementation tasks.
+    """
+
     def __init__(self, model: Optional[str] = None):
         super().__init__(
             name="Architect",

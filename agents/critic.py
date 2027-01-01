@@ -1,9 +1,14 @@
 from typing import Optional
-from agents.base_agent import BaseAgent
+
 import config
+from agents.base_agent import BaseAgent
 
 
 class CriticAgent(BaseAgent):
+    """Reviews an architecture proposal for risks, scalability, security,
+    missing components, and recommendations without redesigning the system.
+    """
+
     def __init__(self, model: Optional[str] = None):
         super().__init__(
             name="Critic",

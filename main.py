@@ -25,27 +25,24 @@ from datetime import datetime
 from pathlib import Path
 
 import config
-from config import AVAILABLE_MODELS
-
 from agents.analyst import AnalystAgent
 from agents.architect import ArchitectAgent
-from agents.critic import CriticAgent
-from agents.planner import PlannerAgent
-from agents.consensus import ConsensusAgent
-from agents.file_planner import FilePlannerAgent
+from agents.autonomous_agent import AutonomousAgent
 from agents.coder import CoderAgent
+from agents.consensus import ConsensusAgent
+from agents.critic import CriticAgent
+from agents.dependency_agent import resolve_dependencies
+from agents.file_planner import FilePlannerAgent
 from agents.fixer import FixerAgent
 from agents.import_validator import ImportValidatorAgent
-from agents.test_generator import TestGeneratorAgent
-from agents.autonomous_agent import AutonomousAgent
+from agents.planner import PlannerAgent
 from agents.polyglot_file_planner import PolyglotFilePlanner
-
+from agents.test_generator import TestGeneratorAgent
+from config import AVAILABLE_MODELS, SUPPORTED_LANGUAGES
+from pipeline.generator import generate_all_files
+from pipeline.integration import format_integration_report, run_integration_phase
 from utils.json_parser import parse_json
 from utils.memory import get_memory_store
-from config import SUPPORTED_LANGUAGES
-from pipeline.generator import generate_all_files
-from pipeline.integration import run_integration_phase, format_integration_report
-from agents.dependency_agent import resolve_dependencies
 
 # ── Logging setup ──────────────────────────────────────────────────────────────
 
@@ -329,9 +326,7 @@ def run_pipeline(args):
 
     # ── File plan ──────────────────────────────────────────────────────────────
     if args.polyglot:
-        logger.info(
-            "Using polyglot file planner for language: %s", args.language or "auto"
-        )
+        logger.info("Using polyglot file planner for language: %s", args.language or "auto")
         file_plan_dict = polyglot_planner.plan(
             consensus_output,
             language=args.language,
@@ -355,9 +350,7 @@ def run_pipeline(args):
                     "Do not include infrastructure or extra files."
                 )
             )
-            file_plan_raw = file_planner.run(
-                prompt, use_cache=(use_cache and plan_attempt == 0)
-            )
+            file_plan_raw = file_planner.run(prompt, use_cache=(use_cache and plan_attempt == 0))
             try:
                 try:
                     parsed = parse_json(file_plan_raw)
@@ -372,9 +365,7 @@ def run_pipeline(args):
                     file_plan_raw = normalized
                 files = parsed.get("files") if isinstance(parsed, dict) else None
                 if not isinstance(files, list) or not files or len(files) > 12:
-                    raise ValueError(
-                        "files must be a non-empty list with at most 12 entries"
-                    )
+                    raise ValueError("files must be a non-empty list with at most 12 entries")
                 seen = set()
                 for item in files:
                     path = item.get("path") if isinstance(item, dict) else None
@@ -395,9 +386,7 @@ def run_pipeline(args):
                 last_error = exc
         config.FILE_PLAN_FILE.write_text(file_plan_raw, encoding="utf-8")
         if last_error is not None:
-            logger.error(
-                "Failed to produce a valid file plan after retry: %s", last_error
-            )
+            logger.error("Failed to produce a valid file plan after retry: %s", last_error)
             sys.exit(1)
 
     logger.info("File plan: %d files to generate", len(files))
@@ -579,13 +568,9 @@ def handle_memory_commands(args):
         logger.info("Total Entries    : %d", stats["total_entries"])
         logger.info("Categories       : %s", stats["categories"])
         if stats["oldest"]:
-            logger.info(
-                "Oldest Entry     : %s", datetime.fromtimestamp(stats["oldest"])
-            )
+            logger.info("Oldest Entry     : %s", datetime.fromtimestamp(stats["oldest"]))
         if stats["newest"]:
-            logger.info(
-                "Newest Entry     : %s", datetime.fromtimestamp(stats["newest"])
-            )
+            logger.info("Newest Entry     : %s", datetime.fromtimestamp(stats["newest"]))
         return
 
     if args.memory_export:
@@ -656,12 +641,7 @@ def main():
         handle_list_languages()
         sys.exit(0)
 
-    if (
-        args.memory_stats
-        or args.memory_export
-        or args.memory_import
-        or args.memory_clear
-    ):
+    if args.memory_stats or args.memory_export or args.memory_import or args.memory_clear:
         handle_memory_commands(args)
         sys.exit(0)
 
@@ -696,8 +676,8 @@ def main():
 
 
 if __name__ == "__main__":
+    import json
     import time
     from datetime import datetime
-    import json
 
     main()

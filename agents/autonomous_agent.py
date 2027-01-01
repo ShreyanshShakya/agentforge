@@ -3,25 +3,25 @@ agents/autonomous_agent.py
 Autonomous software engineering agent for continuous operation.
 """
 
-import time
 import logging
-from pathlib import Path
-from typing import Dict, List, Optional, Any, Callable
+import time
 from dataclasses import dataclass, field
 from enum import Enum
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional
 
 import config
 from agents.base_agent import BaseAgent
+from utils.language import (
+    detect_language,
+    get_language_agent_prompt,
+    get_language_config,
+)
 from utils.memory import (
     get_memory_store,
     recall_relevant,
-    remember_error_fix,
     remember_code_pattern,
-)
-from utils.language import (
-    detect_language,
-    get_language_config,
-    get_language_agent_prompt,
+    remember_error_fix,
 )
 
 logger = logging.getLogger(__name__)
@@ -118,9 +118,7 @@ class AutonomousAgent:
         self.agents[name] = agent
         logger.debug("Registered agent: %s", name)
 
-    def add_goal(
-        self, description: str, priority: int = 5, tags: List[str] = None
-    ) -> str:
+    def add_goal(self, description: str, priority: int = 5, tags: List[str] = None) -> str:
         """Add a new high-level goal."""
         goal_id = f"goal_{len(self.goals) + 1}_{int(time.time())}"
         goal = Goal(
@@ -178,9 +176,7 @@ Return as JSON array of tasks.
         tasks = []
         try:
             parsed = parse_json(response)
-            task_list = (
-                parsed.get("tasks", parsed) if isinstance(parsed, dict) else parsed
-            )
+            task_list = parsed.get("tasks", parsed) if isinstance(parsed, dict) else parsed
 
             if isinstance(task_list, list):
                 for i, task_data in enumerate(task_list):
@@ -285,9 +281,7 @@ Execute this task and return the result.
             if task.attempts >= task.max_attempts:
                 task.status = GoalStatus.FAILED
                 # Remember error fix for future
-                remember_error_fix(
-                    self.project_id, str(e), f"Task: {task.description}", task.id
-                )
+                remember_error_fix(self.project_id, str(e), f"Task: {task.description}", task.id)
             else:
                 task.status = GoalStatus.PENDING  # Retry
 
@@ -302,9 +296,7 @@ Execute this task and return the result.
             return False
 
         all_complete = all(
-            self.tasks.get(
-                tid, Task(id=tid, goal_id=goal.id, description="", agent_type="")
-            ).status
+            self.tasks.get(tid, Task(id=tid, goal_id=goal.id, description="", agent_type="")).status
             == GoalStatus.COMPLETED
             for tid in goal.subtasks
         )
@@ -319,9 +311,7 @@ Execute this task and return the result.
 
         # Check if any task failed permanently
         any_failed = any(
-            self.tasks.get(
-                tid, Task(id=tid, goal_id=goal.id, description="", agent_type="")
-            ).status
+            self.tasks.get(tid, Task(id=tid, goal_id=goal.id, description="", agent_type="")).status
             == GoalStatus.FAILED
             for tid in goal.subtasks
         )
@@ -338,9 +328,7 @@ Execute this task and return the result.
             return []
 
         # Get project summary
-        project_files = (
-            list(self.project_dir.rglob("*")) if self.project_dir.exists() else []
-        )
+        project_files = list(self.project_dir.rglob("*")) if self.project_dir.exists() else []
         py_files = [f for f in project_files if f.suffix == ".py"]
 
         prompt = f"""
@@ -460,16 +448,12 @@ Return JSON with "goals" array of {{"description": "...", "priority": 1-10, "tag
             "goals_completed": len(
                 [g for g in self.goals.values() if g.status == GoalStatus.COMPLETED]
             ),
-            "goals_failed": len(
-                [g for g in self.goals.values() if g.status == GoalStatus.FAILED]
-            ),
+            "goals_failed": len([g for g in self.goals.values() if g.status == GoalStatus.FAILED]),
             "tasks_total": len(self.tasks),
             "tasks_completed": len(
                 [t for t in self.tasks.values() if t.status == GoalStatus.COMPLETED]
             ),
-            "tasks_failed": len(
-                [t for t in self.tasks.values() if t.status == GoalStatus.FAILED]
-            ),
+            "tasks_failed": len([t for t in self.tasks.values() if t.status == GoalStatus.FAILED]),
         }
 
     def stop(self):
@@ -502,8 +486,6 @@ Return JSON with "goals" array of {{"description": "...", "priority": 1-10, "tag
             "tasks_completed": len(
                 [t for t in self.tasks.values() if t.status == GoalStatus.COMPLETED]
             ),
-            "tasks_failed": len(
-                [t for t in self.tasks.values() if t.status == GoalStatus.FAILED]
-            ),
+            "tasks_failed": len([t for t in self.tasks.values() if t.status == GoalStatus.FAILED]),
             "memory_stats": self.memory.stats(),
         }

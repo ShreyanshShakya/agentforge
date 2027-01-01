@@ -1,6 +1,7 @@
 from typing import Optional
-from agents.base_agent import BaseAgent
+
 import config
+from agents.base_agent import BaseAgent
 
 
 class FilePlannerAgent(BaseAgent):

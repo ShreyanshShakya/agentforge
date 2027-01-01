@@ -1,7 +1,8 @@
-import pytest
-from fastapi.testclient import TestClient
 from unittest.mock import patch
+
+import pytest
 from app.auth.routers.login import router as auth_router
+from fastapi.testclient import TestClient
 
 
 # Mock database and user functions for testing

@@ -1,4 +1,4 @@
-from app.notification.schemas import Reminder, NotificationResponse
+from app.notification.schemas import NotificationResponse, Reminder
 
 
 def test_reminder_model():

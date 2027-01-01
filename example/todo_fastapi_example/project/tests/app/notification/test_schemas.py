@@ -1,6 +1,7 @@
-import pytest
 from unittest.mock import patch
-from app.notification.schemas import Reminder, NotificationResponse
+
+import pytest
+from app.notification.schemas import NotificationResponse, Reminder
 
 
 def test_reminder_schema():

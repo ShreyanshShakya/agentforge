@@ -4,7 +4,7 @@ Multi-language support: detection, configuration, and language-specific utilitie
 """
 
 from pathlib import Path
-from typing import Dict, List, Optional, Any
+from typing import Any, Dict, List, Optional
 
 import config
 
@@ -165,9 +165,7 @@ def get_run_command(language: str, entry_point: str) -> List[str]:
     return [lang_cfg.run_cmd, entry_point]
 
 
-def get_package_install_command(
-    language: str, project_dir: Path
-) -> Optional[List[str]]:
+def get_package_install_command(language: str, project_dir: Path) -> Optional[List[str]]:
     """Get the command to install dependencies for a language."""
     lang_cfg = get_language_config(language)
     pm = lang_cfg.package_manager

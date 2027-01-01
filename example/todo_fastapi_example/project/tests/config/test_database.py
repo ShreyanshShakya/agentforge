@@ -1,7 +1,8 @@
-import pytest
 from unittest.mock import patch
 
-from config.database import engine, SessionLocal, Base
+import pytest
+
+from config.database import Base, SessionLocal, engine
 
 
 # Mocking the database session for unit testing

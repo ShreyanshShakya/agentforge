@@ -13,12 +13,12 @@ Both steps are optional and only run when invoked from main.py with
 --integration enabled.
 """
 
+import logging
+import re
+import socket
 import subprocess
 import sys
 import time
-import socket
-import logging
-import re
 from pathlib import Path
 from typing import Any
 
@@ -83,9 +83,7 @@ def run_integration_phase(
         logger.info("Integration: runtime test → %s", entry_point)
         results["runtime"] = _run_runtime_test(entry_point, project_dir)
     else:
-        logger.info(
-            "Integration: no runnable entry point found — skipping runtime test"
-        )
+        logger.info("Integration: no runnable entry point found — skipping runtime test")
         results["runtime"] = {
             "success": True,
             "output": "",
@@ -95,9 +93,7 @@ def run_integration_phase(
     # ── 2. API endpoint validation ────────────────────────────────────────────
     framework = _detect_framework(project_dir, file_plan)
     if framework:
-        logger.info(
-            "Integration: detected framework=%s — running API validation", framework
-        )
+        logger.info("Integration: detected framework=%s — running API validation", framework)
         results["api"] = _run_api_validation(framework, project_dir, file_plan)
     else:
         logger.info("Integration: no web framework detected — skipping API validation")
@@ -158,9 +154,7 @@ def _run_runtime_test(entry_point: Path, project_dir: Path) -> dict:
         }
     except subprocess.TimeoutExpired as exc:
         # Process still running after 10s — treat as "started cleanly"
-        logger.info(
-            "Runtime test: process still running after timeout (good for servers)"
-        )
+        logger.info("Runtime test: process still running after timeout (good for servers)")
         return {
             "success": True,
             "output": (exc.stdout or b"").decode(errors="ignore")[:2000],
@@ -279,8 +273,8 @@ def _run_api_validation(
     """
     Start the web server, hit each discovered endpoint, return results.
     """
-    import urllib.request
     import urllib.error
+    import urllib.request
 
     app_module = _find_app_module(project_dir, file_plan)
     if not app_module:
@@ -305,9 +299,7 @@ def _run_api_validation(
             "--no-access-log",
         ]
     else:  # flask
-        module, obj = (
-            app_module.split(":") if ":" in app_module else (app_module, "app")
-        )
+        module, obj = app_module.split(":") if ":" in app_module else (app_module, "app")
         cmd = [
             python,
             "-m",
@@ -336,9 +328,7 @@ def _run_api_validation(
 
         if not _wait_for_port(port, SERVER_STARTUP_TIMEOUT):
             stderr = (
-                server_proc.stderr.read(2000).decode(errors="ignore")
-                if server_proc.stderr
-                else ""
+                server_proc.stderr.read(2000).decode(errors="ignore") if server_proc.stderr else ""
             )
             return {
                 "success": False,
@@ -353,9 +343,7 @@ def _run_api_validation(
             url = f"http://127.0.0.1:{port}{route}"
             try:
                 req = urllib.request.Request(url, method=method)
-                with urllib.request.urlopen(
-                    req, timeout=SERVER_REQUEST_TIMEOUT
-                ) as resp:
+                with urllib.request.urlopen(req, timeout=SERVER_REQUEST_TIMEOUT) as resp:
                     status = resp.status
             except urllib.error.HTTPError as e:
                 status = e.code
@@ -381,9 +369,7 @@ def _run_api_validation(
                     "error": None,
                 }
             )
-            logger.info(
-                "  %s %s → %d %s", method, route, status, "✓" if success else "✗"
-            )
+            logger.info("  %s %s → %d %s", method, route, status, "✓" if success else "✗")
 
         overall_success = all(r["success"] for r in endpoint_results)
 

@@ -1,18 +1,17 @@
 # TODO List API
 
+import boto3
+import redis
+from app.admin.routers import admin_router
+from app.auth.routers import auth_router
+from app.config import settings
+from app.database import Base, SessionLocal, engine
+from app.search.routers import search_router
+from app.todos.routers import todo_router
 from fastapi import FastAPI
 from passlib.context import CryptContext
-import redis
-import boto3
 from prometheus_client import start_http_server
 from sentry_sdk import init
-
-from app.config import settings
-from app.auth.routers import auth_router
-from app.todos.routers import todo_router
-from app.search.routers import search_router
-from app.admin.routers import admin_router
-from app.database import SessionLocal, engine, Base
 
 # Initialize FastAPI app
 app = FastAPI()

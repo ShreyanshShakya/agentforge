@@ -1,4 +1,5 @@
 import os
+
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -9,15 +10,17 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
 # Other configuration variables can be added here
 
-from fastapi import FastAPI, Depends, HTTPException, status
-from sqlalchemy.orm import Session
-from passlib.context import CryptContext
-from jose import JWTError, jwt
 from datetime import datetime, timedelta
-import schemas
+
 import models
+import schemas
 from database import engine, get_db
-from config import SECRET_KEY, ALGORITHM
+from fastapi import Depends, FastAPI, HTTPException, status
+from jose import JWTError, jwt
+from passlib.context import CryptContext
+from sqlalchemy.orm import Session
+
+from config import ALGORITHM, SECRET_KEY
 
 models.Base.metadata.create_all(bind=engine)
 

@@ -4,23 +4,23 @@ Central Memory Server for Team Memory Sharing
 FastAPI-based server with WebSocket support for real-time sync
 """
 
+import hashlib
 import json
 import logging
-import hashlib
-import time
 import threading
-from pathlib import Path
-from typing import Dict, List, Optional, Any, Set
-from dataclasses import dataclass, asdict, field
+import time
 from contextlib import asynccontextmanager
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Set
 
 from fastapi import (
+    Depends,
     FastAPI,
+    Header,
+    HTTPException,
     WebSocket,
     WebSocketDisconnect,
-    HTTPException,
-    Depends,
-    Header,
 )
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -251,8 +251,9 @@ class MemoryServer:
     def _get_embedding(self, text: str) -> Optional[List[float]]:
         """Get embedding from Ollama"""
         try:
-            import httpx
             import os
+
+            import httpx
 
             ollama_host = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
             response = httpx.post(
@@ -410,11 +411,7 @@ async def health():
 async def list_projects(
     authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)
 ):
-    return {
-        "projects": [
-            memory_server.get_stats(pid) for pid in memory_server.projects.keys()
-        ]
-    }
+    return {"projects": [memory_server.get_stats(pid) for pid in memory_server.projects.keys()]}
 
 
 @app.post("/api/projects/{project_id}/entries")
@@ -546,11 +543,7 @@ async def search_entries(
         request.top_k,
         request.min_similarity,
     )
-    return {
-        "results": [
-            {"entry": entry.to_dict(), "score": score} for entry, score in results
-        ]
-    }
+    return {"results": [{"entry": entry.to_dict(), "score": score} for entry, score in results]}
 
 
 @app.get("/api/projects/{project_id}/stats")
@@ -704,10 +697,7 @@ async def handle_ws_message(websocket: WebSocket, project_id: str, msg: dict):
             {
                 "type": "search_results",
                 "request_id": msg.get("request_id"),
-                "results": [
-                    {"entry": entry.to_dict(), "score": score}
-                    for entry, score in results
-                ],
+                "results": [{"entry": entry.to_dict(), "score": score} for entry, score in results],
             }
         )
 

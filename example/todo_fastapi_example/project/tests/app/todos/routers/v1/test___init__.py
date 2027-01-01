@@ -1,8 +1,9 @@
-import pytest
-from fastapi.testclient import TestClient
 from unittest.mock import patch
+
+import pytest
 from app.main import create_app
 from app.todos.routers.v1.todos import todos_router
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture

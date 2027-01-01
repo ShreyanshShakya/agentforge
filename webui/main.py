@@ -11,25 +11,21 @@ from pathlib import Path
 from typing import List, Optional
 
 from fastapi import (
+    Depends,
     FastAPI,
-    WebSocket,
-    WebSocketDisconnect,
+    Header,
     HTTPException,
     Request,
-    Header,
-    Depends,
+    WebSocket,
+    WebSocketDisconnect,
 )
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
-import sys
 import config
-
-sys.path.insert(0, str(Path(__file__).parent.parent))
-
 from agents.autonomous_agent import AutonomousAgent
 from utils.memory import get_memory_store
 
@@ -103,6 +99,17 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
 
 # Static files and templates
 WEBUI_DIR = Path(__file__).parent
@@ -200,9 +207,7 @@ async def index(request: Request):
 
 
 @app.get("/api/status")
-async def get_status(
-    authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)
-):
+async def get_status(authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
     if not manager.agent:
         return {"running": False, "message": "No agent running"}
     return manager.agent.get_status()
@@ -220,13 +225,13 @@ async def start_agent(
 
     from agents.analyst import AnalystAgent
     from agents.architect import ArchitectAgent
-    from agents.critic import CriticAgent
-    from agents.planner import PlannerAgent
-    from agents.consensus import ConsensusAgent
-    from agents.polyglot_file_planner import PolyglotFilePlanner
     from agents.coder import CoderAgent
+    from agents.consensus import ConsensusAgent
+    from agents.critic import CriticAgent
     from agents.fixer import FixerAgent
     from agents.import_validator import ImportValidatorAgent
+    from agents.planner import PlannerAgent
+    from agents.polyglot_file_planner import PolyglotFilePlanner
     from agents.test_generator import TestGeneratorAgent
 
     # Create agents
@@ -371,16 +376,12 @@ async def add_goal(
 ):
     if not manager.agent:
         raise HTTPException(status_code=400, detail="No agent running")
-    goal_id = manager.agent.add_goal(
-        request.description, request.priority, request.tags
-    )
+    goal_id = manager.agent.add_goal(request.description, request.priority, request.tags)
     return {"goal_id": goal_id}
 
 
 @app.get("/api/agent/goals")
-async def list_goals(
-    authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)
-):
+async def list_goals(authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
     if not manager.agent:
         return {"goals": []}
     return {
@@ -400,9 +401,7 @@ async def list_goals(
 
 
 @app.get("/api/agent/tasks")
-async def list_tasks(
-    authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)
-):
+async def list_tasks(authorization: Optional[str] = Header(None), _: bool = Depends(require_auth)):
     if not manager.agent:
         return {"tasks": []}
     return {
@@ -496,9 +495,7 @@ async def memory_entries(
     _: bool = Depends(require_auth),
 ):
     store = get_memory_store(project_id)
-    entries = (
-        store.get_recent(category, limit) if category else store.get_recent(limit=limit)
-    )
+    entries = store.get_recent(category, limit) if category else store.get_recent(limit=limit)
     return {"entries": [e.to_dict() for e in entries]}
 
 

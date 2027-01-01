@@ -1,10 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
 from typing import List
 
 from app.admin.schemas import UserSchema, UserUpdateSchema
 from app.admin.services import user_service
-from app.dependencies import get_db, get_current_admin
+from app.dependencies import get_current_admin, get_db
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
 
 router = APIRouter()
 

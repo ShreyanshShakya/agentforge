@@ -48,11 +48,7 @@ def invalid_source_imports(code: str, path: str, source: str) -> list[str]:
                 errors.extend(
                     [f"{module} import *"]
                     if any(a.name == "*" for a in node.names)
-                    else [
-                        f"{module}.{a.name}"
-                        for a in node.names
-                        if a.name not in allowed
-                    ]
+                    else [f"{module}.{a.name}" for a in node.names if a.name not in allowed]
                 )
     return sorted(set(errors))
 
@@ -117,15 +113,12 @@ def invalid_parametrize_contract(code: str, benchmark_mode: bool = False) -> lis
     }
     errors = []
     for fn in tree.body:
-        if not isinstance(
-            fn, (ast.FunctionDef, ast.AsyncFunctionDef)
-        ) or not fn.name.startswith("test"):
+        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) or not fn.name.startswith(
+            "test"
+        ):
             continue
         args = {
-            a.arg
-            for a in list(fn.args.posonlyargs)
-            + list(fn.args.args)
-            + list(fn.args.kwonlyargs)
+            a.arg for a in list(fn.args.posonlyargs) + list(fn.args.args) + list(fn.args.kwonlyargs)
         }
         params = set()
         for dec in fn.decorator_list:
@@ -152,9 +145,7 @@ def invalid_parametrize_contract(code: str, benchmark_mode: bool = False) -> lis
             else:
                 errors.append(f"{fn.name}: invalid parametrize names")
                 continue
-            if not names or any(
-                not isinstance(x, str) or not x.isidentifier() for x in names
-            ):
+            if not names or any(not isinstance(x, str) or not x.isidentifier() for x in names):
                 errors.append(f"{fn.name}: invalid parametrize names")
                 continue
             missing = sorted(set(names) - args)
@@ -166,9 +157,7 @@ def invalid_parametrize_contract(code: str, benchmark_mode: bool = False) -> lis
         if benchmark_mode:
             missing = sorted(args - params - standard - fixtures)
             if missing:
-                errors.append(
-                    f"{fn.name}: unavailable benchmark fixtures: {', '.join(missing)}"
-                )
+                errors.append(f"{fn.name}: unavailable benchmark fixtures: {', '.join(missing)}")
     return errors
 
 
@@ -254,9 +243,7 @@ def oracle_correct_literal_expectations(code: str, oracle_code: str) -> str:
 
     # Direct assertions with literal expected values.
     for assertion in ast.walk(tree):
-        if not isinstance(assertion, ast.Assert) or not isinstance(
-            assertion.test, ast.Compare
-        ):
+        if not isinstance(assertion, ast.Assert) or not isinstance(assertion.test, ast.Compare):
             continue
         cmp = assertion.test
         if len(cmp.ops) != 1 or not isinstance(cmp.ops[0], ast.Eq):
@@ -290,11 +277,7 @@ def oracle_correct_literal_expectations(code: str, oracle_code: str) -> str:
             try:
                 raw_names = ast.literal_eval(decorator.args[0])
                 rows_node = decorator.args[1]
-                rows = (
-                    rows_node.elts
-                    if isinstance(rows_node, (ast.List, ast.Tuple))
-                    else []
-                )
+                rows = rows_node.elts if isinstance(rows_node, (ast.List, ast.Tuple)) else []
                 names = (
                     [x.strip() for x in raw_names.split(",")]
                     if isinstance(raw_names, str)
@@ -322,15 +305,12 @@ def oracle_correct_literal_expectations(code: str, oracle_code: str) -> str:
                     continue
                 expected_index = names.index(expected_name.id)
                 for row in rows:
-                    values = (
-                        row.elts if isinstance(row, (ast.Tuple, ast.List)) else [row]
-                    )
+                    values = row.elts if isinstance(row, (ast.Tuple, ast.List)) else [row]
                     if len(values) != len(names):
                         continue
                     try:
                         environment = {
-                            name: ast.literal_eval(value)
-                            for name, value in zip(names, values)
+                            name: ast.literal_eval(value) for name, value in zip(names, values)
                         }
                         old_value = environment[expected_name.id]
                     except (ValueError, TypeError, KeyError):

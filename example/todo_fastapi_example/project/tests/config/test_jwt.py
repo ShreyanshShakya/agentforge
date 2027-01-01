@@ -1,6 +1,7 @@
 import pytest
 from fastapi.security import JWTBearer
-from config.jwt import SECRET_KEY, ALGORITHM
+
+from config.jwt import ALGORITHM, SECRET_KEY
 
 
 @pytest.fixture

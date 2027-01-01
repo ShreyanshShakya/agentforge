@@ -7,14 +7,14 @@ and persistent repair memory.
 import json
 import logging
 import re
-from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
 from typing import Any, Optional
 
 import config
+from pipeline.tester import run_test_pipeline
 from utils.cleaner import extract_python_code, strip_markdown
 from utils.compiler import check_python_file
-from pipeline.tester import run_test_pipeline
 
 logger = logging.getLogger(__name__)
 
@@ -332,9 +332,7 @@ def generate_all_files(
     completed_paths: set[str] = set()
     remaining = list(file_plan)
 
-    logger.info(
-        "Starting parallel generation: %d files, %d workers", len(file_plan), workers
-    )
+    logger.info("Starting parallel generation: %d files, %d workers", len(file_plan), workers)
 
     while remaining:
         # Files whose dependencies are all satisfied
@@ -346,9 +344,7 @@ def generate_all_files(
 
         if not ready:
             # Circular dependency or unsatisfiable deps — fall back to sequential
-            logger.warning(
-                "Dependency deadlock detected; processing remaining files sequentially."
-            )
+            logger.warning("Dependency deadlock detected; processing remaining files sequentially.")
             ready = remaining
 
         remaining = [fi for fi in remaining if fi not in ready]

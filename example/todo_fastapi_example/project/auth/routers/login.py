@@ -1,10 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
 from datetime import timedelta
 
-from db.session import get_db
 from auth.schemas.auth import TokenRequest, TokenResponse
 from auth.security import authenticate_user, create_access_token
+from db.session import get_db
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
 
 router = APIRouter()
 

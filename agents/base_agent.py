@@ -4,11 +4,13 @@ Base class for all AgentForge agents.
 Handles Ollama calls, MD5 caching, and cache-control flags.
 """
 
-from ollama import chat
-import time
 import hashlib
 import logging
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
+import time
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FuturesTimeoutError
+
+from ollama import chat
 
 import config
 
@@ -44,7 +46,10 @@ class BaseAgent:
         return None
 
     def _save_cache(self, task: str, content: str):
-        self._cache_path(task).write_text(content, encoding="utf-8")
+        try:
+            self._cache_path(task).write_text(content, encoding="utf-8")
+        except OSError as exc:
+            logger.error("Failed to write cache for %s: %s", self.name, exc)
 
     def clear_cache(self):
         """Delete all cached responses for this agent."""

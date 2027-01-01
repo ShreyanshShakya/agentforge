@@ -1,5 +1,3 @@
-from utils.cleaner import extract_python_code
-
 from pipeline.benchmark_test_hardening import (
     boundary_case_guidance,
     invalid_api_redefinitions,
@@ -7,6 +5,7 @@ from pipeline.benchmark_test_hardening import (
     invalid_source_imports,
     oracle_correct_literal_expectations,
 )
+from utils.cleaner import extract_python_code
 
 
 def test_boundary_guidance_explains_inclusive_missing_range_edges():

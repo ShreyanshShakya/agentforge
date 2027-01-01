@@ -1,6 +1,6 @@
-from fastapi import FastAPI, Depends
 from app.auth.routers.login import auth_dependency
 from app.todos.routers.v1.todos import router as todos_router
+from fastapi import Depends, FastAPI
 
 app = FastAPI()
 

@@ -3,20 +3,30 @@ pipeline/tester.py
 Handles import validation, test generation, and pytest execution for a single file.
 """
 
-import subprocess
-import logging
 import ast
+import logging
 import re
+import subprocess
 from pathlib import Path
 
 import config
 from pipeline.benchmark_test_hardening import (
     boundary_case_guidance as _boundary_case_guidance,
-    public_source_symbols as _public_source_symbols,
-    invalid_source_imports as _invalid_source_imports,
+)
+from pipeline.benchmark_test_hardening import (
     invalid_api_redefinitions as _invalid_api_redefinitions,
+)
+from pipeline.benchmark_test_hardening import (
     invalid_parametrize_contract as _invalid_parametrize_contract,
+)
+from pipeline.benchmark_test_hardening import (
+    invalid_source_imports as _invalid_source_imports,
+)
+from pipeline.benchmark_test_hardening import (
     oracle_correct_literal_expectations as _oracle_correct_literal_expectations,
+)
+from pipeline.benchmark_test_hardening import (
+    public_source_symbols as _public_source_symbols,
 )
 from utils.cleaner import strip_markdown
 
@@ -60,9 +70,7 @@ def _ensure_source_symbol_import(code: str, path: str, validated_code: str) -> s
 
 def _strip_unrequested_output_capture(code: str, specification: str) -> str:
     """Remove hallucinated stdout/stderr assertions when the task specifies no output side effect."""
-    if re.search(
-        r"\b(stdout|stderr|print|logging)\b", specification, flags=re.IGNORECASE
-    ):
+    if re.search(r"\b(stdout|stderr|print|logging)\b", specification, flags=re.IGNORECASE):
         return code
 
     # Remove a model-invented replacement for pytest's built-in capsys fixture.
@@ -208,9 +216,7 @@ def run_test_pipeline(
     # generated tests against it first: tests that reject the reference are
     # untrusted and must never trigger source-code repair.
     if not oracle_path and _is_placeholder_test_suite(test_file_path):
-        logger.warning(
-            "No meaningful generated tests for %s; skipping placeholder suite", path
-        )
+        logger.warning("No meaningful generated tests for %s; skipping placeholder suite", path)
         return True, None, None
     if oracle_path:
         oracle_path = Path(oracle_path)
@@ -268,9 +274,7 @@ def run_test_pipeline(
                         "output": str(exc)[:4000],
                     }
                 )
-            logger.warning(
-                "Trusted oracle timed out for %s; suppressing repair trigger", path
-            )
+            logger.warning("Trusted oracle timed out for %s; suppressing repair trigger", path)
             return True, None, None
         finally:
             full_path.write_text(candidate_code, encoding="utf-8")
@@ -322,11 +326,7 @@ def run_test_pipeline(
             or "error" in line.lower()
             or "=== " in line
         ]
-        summary = (
-            "\n".join(summary_lines[:10])
-            if summary_lines
-            else "pytest failure (no summary)"
-        )
+        summary = "\n".join(summary_lines[:10]) if summary_lines else "pytest failure (no summary)"
         return (
             False,
             f"Pytest Execution Failed:\n{summary}",
@@ -387,9 +387,7 @@ def _generate_test_code(
             if getattr(config, "TEST_ORACLE_PATH", None):
                 code = _oracle_correct_literal_expectations(code, validated_code)
             code = _ensure_source_symbol_import(code, path, validated_code)
-            code = _strip_unrequested_output_capture(
-                code, f"{consensus_output}\n{description}"
-            )
+            code = _strip_unrequested_output_capture(code, f"{consensus_output}\n{description}")
             return code
         feedback = (
             "\n\nCONTRACT VIOLATION IN YOUR PREVIOUS TEST OUTPUT: "
@@ -406,9 +404,7 @@ def _generate_test_code(
             max_contract_attempts,
         )
 
-    logger.warning(
-        "Test generator violated the source API contract for %s after retries", path
-    )
+    logger.warning("Test generator violated the source API contract for %s after retries", path)
     return (
         "import pytest\n\n"
         f"# Auto-generated placeholder — source API contract violation for {path}\n"

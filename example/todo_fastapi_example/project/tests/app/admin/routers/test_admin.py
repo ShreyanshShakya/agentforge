@@ -1,8 +1,8 @@
-import pytest
 from unittest.mock import patch
 
+import pytest
+from app.admin.routers.admin import delete_user, read_user, read_users, update_user
 from app.admin.schemas import UserSchema, UserUpdateSchema
-from app.admin.routers.admin import read_users, read_user, update_user, delete_user
 
 
 @pytest.fixture()

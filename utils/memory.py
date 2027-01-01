@@ -3,15 +3,15 @@ utils/memory.py
 Long-term project memory with vector embeddings for cross-run learning.
 """
 
-import json
-import time
 import hashlib
+import json
 import logging
 import threading
-from pathlib import Path
-from typing import Dict, List, Optional, Any, Tuple
-from dataclasses import dataclass, asdict, field
+import time
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
 import config
 
@@ -25,9 +25,7 @@ class MemoryEntry:
     id: str
     timestamp: float
     project_id: str
-    category: (
-        str  # "decision", "code_pattern", "error_fix", "architecture", "requirement"
-    )
+    category: str  # "decision", "code_pattern", "error_fix", "architecture", "requirement"
     content: str
     metadata: Dict[str, Any] = field(default_factory=dict)
     embedding: List[float] = field(default_factory=list)
@@ -104,9 +102,7 @@ class MemoryStore:
             return
 
         cutoff = time.time() - (config.MEMORY_TTL_DAYS * 86400)
-        to_remove = [
-            eid for eid, entry in self.entries.items() if entry.timestamp < cutoff
-        ]
+        to_remove = [eid for eid, entry in self.entries.items() if entry.timestamp < cutoff]
         for eid in to_remove:
             del self.entries[eid]
 
@@ -281,9 +277,7 @@ class MemoryStore:
 
         lines = [f"# Relevant Project Memory (Project: {self.project_id})"]
         for entry, score in unique[:max_entries]:
-            meta = f" [{entry.category}]" + (
-                f" {entry.metadata}" if entry.metadata else ""
-            )
+            meta = f" [{entry.category}]" + (f" {entry.metadata}" if entry.metadata else "")
             lines.append(f"\n## {entry.timestamp:.0f}{meta} (relevance: {score:.2f})")
             lines.append(entry.content[:1500])
 
@@ -334,16 +328,12 @@ def get_memory_store(project_id: str = None) -> MemoryStore:
     """Get or create the global memory store."""
     global _memory_store
     with _memory_store_lock:
-        if _memory_store is None or (
-            project_id and _memory_store.project_id != project_id
-        ):
+        if _memory_store is None or (project_id and _memory_store.project_id != project_id):
             _memory_store = MemoryStore(project_id)
         return _memory_store
 
 
-def remember_decision(
-    project_id: str, decision: str, rationale: str, context: str = ""
-) -> str:
+def remember_decision(project_id: str, decision: str, rationale: str, context: str = "") -> str:
     """Record a design/architecture decision."""
     store = get_memory_store(project_id)
     return store.add(
@@ -353,9 +343,7 @@ def remember_decision(
     )
 
 
-def remember_code_pattern(
-    project_id: str, pattern: str, language: str, description: str
-) -> str:
+def remember_code_pattern(project_id: str, pattern: str, language: str, description: str) -> str:
     """Record a reusable code pattern."""
     store = get_memory_store(project_id)
     return store.add(
@@ -365,9 +353,7 @@ def remember_code_pattern(
     )
 
 
-def remember_error_fix(
-    project_id: str, error: str, fix: str, file_path: str = ""
-) -> str:
+def remember_error_fix(project_id: str, error: str, fix: str, file_path: str = "") -> str:
     """Record an error and its fix for future reference."""
     store = get_memory_store(project_id)
     return store.add(
@@ -377,9 +363,7 @@ def remember_error_fix(
     )
 
 
-def remember_architecture(
-    project_id: str, architecture: str, components: List[str] = None
-) -> str:
+def remember_architecture(project_id: str, architecture: str, components: List[str] = None) -> str:
     """Record architecture decisions."""
     store = get_memory_store(project_id)
     return store.add(
@@ -389,9 +373,7 @@ def remember_architecture(
     )
 
 
-def remember_requirement(
-    project_id: str, requirement: str, priority: str = "medium"
-) -> str:
+def remember_requirement(project_id: str, requirement: str, priority: str = "medium") -> str:
     """Record a project requirement."""
     store = get_memory_store(project_id)
     return store.add(

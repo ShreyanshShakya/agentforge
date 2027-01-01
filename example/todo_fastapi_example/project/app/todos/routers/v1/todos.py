@@ -1,11 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
 from typing import List
 
+from app.auth.service import current_user
+from app.db.session import get_db
 from app.todos.schemas import TodoCreate, TodoUpdate
 from app.todos.service import todo_service
-from app.db.session import get_db
-from app.auth.service import current_user
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
 
 router = APIRouter()
 

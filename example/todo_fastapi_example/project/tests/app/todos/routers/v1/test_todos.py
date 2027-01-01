@@ -1,10 +1,10 @@
-import pytest
-from fastapi.testclient import TestClient
 from unittest.mock import patch
 
+import pytest
 from app.main import app
-from app.todos.schemas import TodoCreate, TodoUpdate
 from app.todos.crud import create_todo
+from app.todos.schemas import TodoCreate, TodoUpdate
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 
